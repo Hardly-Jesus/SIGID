@@ -1,7 +1,9 @@
 @model IReadOnlyList<SupplierViewModel>
 @{
     ViewData["Title"] = "Proveedores";
-    ViewData["Subtitle"] = "Empresas que abastecen los productos";
+    var search = ViewData["SearchTerm"] as string;
+    var searching = !string.IsNullOrEmpty(search);
+    ViewData["Subtitle"] = searching ? "Resultados de la búsqueda" : "Empresas que abastecen los productos";
 }
 
 @section PageActions {
@@ -9,7 +11,15 @@
 }
 
 <section class="panel">
-    @if (Model.Count == 0)
+    @if (Model.Count > 0 || searching)
+    {
+        <partial name="_SearchBar" model="@(new SearchBarViewModel { Term = search, Label = "Buscar proveedores", Placeholder = "Buscar por nombre, RNC, correo o teléfono…" })" />
+    }
+    @if (searching && Model.Count == 0)
+    {
+        <partial name="_SearchEmpty" model="@(("No encontramos proveedores con esa búsqueda. Prueba con otra palabra.", "i-truck"))" />
+    }
+    else if (Model.Count == 0)
     {
         <div class="empty">
             <span class="empty-icon"><svg class="icon"><use href="#i-truck" /></svg></span>
@@ -20,6 +30,10 @@
     }
     else
     {
+        @if (searching)
+        {
+            <div class="result-bar"><span><strong>@QuantityFormat.Count(Model.Count)</strong> @(Model.Count == 1 ? "resultado" : "resultados") para «@search»</span></div>
+        }
         <div class="table-wrap">
             <table class="table">
                 <thead>

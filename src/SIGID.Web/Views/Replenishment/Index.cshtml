@@ -1,0 +1,319 @@
+@using SIGID.Application.DTOs.Demand
+@using SIGID.Application.DTOs.Inventory
+@using SIGID.Application.DTOs.Replenishment
+@model ReplenishmentViewModel
+@{
+    ViewData["Title"] = "Recomendaciones de reposición";
+    ViewData["Subtitle"] = "Cantidades sugeridas con las existencias, el nivel mínimo y la demanda estimada";
+    var f = Model.Filter;
+    var r = Model.Result;
+}
+
+@section PageActions {
+    <a class="btn btn-quiet" asp-controller="InventoryAlerts" asp-action="Index"><svg class="icon"><use href="#i-back" /></svg> Alertas</a>
+}
+
+<section class="panel">
+    <form method="get" asp-action="Index" class="filters filters-replenishment" role="search">
+        <div class="field">
+            <label class="field-label" for="productId">Producto</label>
+            <select class="select" id="productId" name="productId">
+                <option value="">Todos los productos activos</option>
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.Id" selected="@(p.Id == f.ProductId)">@p.SKU — @p.Name</option>
+                }
+            </select>
+        </div>
+        <partial name="_DataSourceSelect" model="f.DataSource" />
+        <div class="field">
+            <label class="field-label" for="forecastHorizon">Horizonte (días)</label>
+            <input class="input num" type="number" id="forecastHorizon" name="forecastHorizon" value="@f.ForecastHorizon" min="@Model.MinHorizon" max="@Model.MaxHorizon" step="1" inputmode="numeric" />
+        </div>
+        <div class="filters-actions">
+            <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-restock" /></svg> Calcular</button>
+        </div>
+    </form>
+    <p class="filters-hint">
+        Cantidad objetivo = demanda estimada del horizonte + nivel mínimo. Cantidad recomendada = cantidad objetivo − existencias actuales (nunca menos de cero),
+        redondeada hacia arriba a unidades completas. Son sugerencias de planificación: SIGID no crea compras ni registra movimientos.
+    </p>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert">
+            <svg class="icon"><use href="#i-alert" /></svg><span>@Model.ErrorMessage</span>
+        </div>
+    }
+</section>
+
+@if (!Model.HasQuery)
+{
+    <section class="panel">
+        <div class="empty">
+            <span class="empty-icon"><svg class="icon"><use href="#i-restock" /></svg></span>
+            <h3>Elige un producto o consulta todos</h3>
+            <p>La recomendación usa las existencias y el nivel mínimo de este momento y la demanda estimada por el modelo SSA para el horizonte elegido.</p>
+            <a class="btn btn-primary" asp-action="Index" asp-route-dataSource="@((int)SalesDataSource.Real)" asp-route-forecastHorizon="@f.ForecastHorizon">Consultar todos los productos</a>
+        </div>
+    </section>
+}
+else if (r is { IsSuccessful: true })
+{
+    <partial name="_DataSourceNotice" model="r.DataSource" />
+
+    @if (Model.IsSingleProduct && r.Recommendations.Count == 1)
+    {
+        var x = r.Recommendations[0];
+        var unit = x.UnitOfMeasure;
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">@x.ProductName</h2>
+                    <p class="panel-note">@x.SKU · horizonte de @x.ForecastHorizon días · @DemandFormat.Source(x.DataSource)</p>
+                </div>
+                <div class="panel-actions">
+                    <partial name="_AlertTypeChip" model="x.AlertType" />
+                    <partial name="_RecommendationTypeChip" model="x.RecommendationType" />
+                </div>
+            </div>
+
+            <div class="stats stats-inset">
+                <div class="stat">
+                    <span class="stat-label">Existencias actuales</span>
+                    <span class="stat-value">@QuantityFormat.Count(x.CurrentStock) <small>@unit</small></span>
+                    <span class="stat-note">En este momento</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Nivel mínimo</span>
+                    @if (x.IsMinimumStockConfigured)
+                    {
+                        <span class="stat-value">@QuantityFormat.Count(x.MinimumStock) <small>@unit</small></span>
+                        <span class="stat-note">Configurado en el producto</span>
+                    }
+                    else
+                    {
+                        <span class="stat-value stat-value-sm">Pendiente</span>
+                        <span class="stat-note"><a asp-controller="Products" asp-action="Details" asp-route-id="@x.ProductId">Configurar nivel mínimo</a></span>
+                    }
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Demanda estimada</span>
+                    @if (x.ForecastAvailable)
+                    {
+                        <span class="stat-value">@QuantityFormat.EstimateNumber(x.EstimatedDemand, unit) <small>@unit</small></span>
+                        <span class="stat-note">Próximos @x.ForecastHorizon días · estimación, no garantía</span>
+                    }
+                    else
+                    {
+                        <span class="stat-value stat-value-sm">No disponible</span>
+                        <span class="stat-note">Sin predicción válida</span>
+                    }
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Cantidad objetivo</span>
+                    @if (x.TargetStock.HasValue)
+                    {
+                        <span class="stat-value">@(x.RecommendationType == RecommendationType.Predictive ? QuantityFormat.EstimateNumber((double)x.TargetStock.Value, unit) : QuantityFormat.Count((int)x.TargetStock.Value)) <small>@unit</small></span>
+                        <span class="stat-note">@(x.RecommendationType == RecommendationType.Predictive ? "Demanda estimada + nivel mínimo" : "Solo el nivel mínimo")</span>
+                    }
+                    else
+                    {
+                        <span class="stat-value stat-value-sm">—</span>
+                        <span class="stat-note">No se pudo calcular</span>
+                    }
+                </div>
+                <div class="stat stat-highlight">
+                    <span class="stat-label">Cantidad recomendada</span>
+                    @if (x.RecommendedQuantity.HasValue)
+                    {
+                        <span class="stat-value">@QuantityFormat.RecommendedNumber(x.RecommendedQuantity) <small>@unit</small></span>
+                        <span class="stat-note">@(x.RequiresReplenishment ? "Sugerencia de reposición" : "No se recomienda reponer")</span>
+                    }
+                    else
+                    {
+                        <span class="stat-value stat-value-sm">Sin recomendación</span>
+                        <span class="stat-note">Revisa el motivo abajo</span>
+                    }
+                </div>
+            </div>
+
+            <div class="panel-body">
+                <div class="notice @(x.RecommendationType == RecommendationType.NotAvailable ? "notice-warning" : x.RequiresReplenishment ? "notice-info" : "notice-success") notice-flush" role="status">
+                    <svg class="icon"><use href="#@(x.RecommendationType == RecommendationType.NotAvailable ? "i-alert" : "i-info")" /></svg>
+                    <span>@x.Message</span>
+                </div>
+
+                @if (!x.ForecastAvailable && x.ForecastMessage is not null)
+                {
+                    <p class="replenishment-note"><strong>Predicción no disponible:</strong> @x.ForecastMessage
+                        @if (x.AvailabilityStatus is { } st) { <span class="muted">(@DemandFormat.Status(st))</span> }
+                    </p>
+                }
+
+                @if (x.TargetStock.HasValue && x.UnroundedQuantity.HasValue)
+                {
+                    <p class="replenishment-note">
+                        <strong>Cálculo:</strong>
+                        @if (x.RecommendationType == RecommendationType.Predictive)
+                        {
+                            <text>demanda estimada @QuantityFormat.Exact(x.EstimatedDemand ?? 0) + nivel mínimo @x.MinimumStock = @QuantityFormat.Exact(x.TargetStock.Value) @unit; </text>
+                        }
+                        else
+                        {
+                            <text>nivel mínimo @x.MinimumStock @unit (sin demanda estimada); </text>
+                        }
+                        menos existencias @x.CurrentStock = @QuantityFormat.Exact(x.UnroundedQuantity.Value)
+                        @if (x.RecommendedQuantity > 0 && x.RecommendedQuantity != x.UnroundedQuantity)
+                        {
+                            <text>→ se redondea hacia arriba a @QuantityFormat.Recommended(x.RecommendedQuantity, unit) porque el producto se cuenta en unidades enteras.</text>
+                        }
+                        else
+                        {
+                            <text>→ @QuantityFormat.Recommended(x.RecommendedQuantity, unit).</text>
+                        }
+                    </p>
+                }
+
+                @if (x.ForecastAvailable)
+                {
+                    <dl class="detail-list">
+                        <dt>Período pronosticado</dt><dd>@DemandFormat.Date(x.ForecastStartDate) al @DemandFormat.Date(x.ForecastEndDate)</dd>
+                        <dt>Historial usado</dt><dd>@DemandFormat.Date(x.HistoricalStartDate) al @DemandFormat.Date(x.HistoricalEndDate) (últimos 12 meses como máximo)</dd>
+                        <dt>Precisión del modelo</dt>
+                        <dd>
+                            @if (x.Metrics is { } m)
+                            {
+                                <span>MAE @DemandFormat.Metric(m.MAE) · RMSE @DemandFormat.Metric(m.RMSE) · WAPE @DemandFormat.Percent(m.WAPE)</span>
+                                <span class="cell-sub">Errores del modelo al estimar del @DemandFormat.Date(x.EvaluationStartDate) al @DemandFormat.Date(x.EvaluationEndDate). Son información de referencia, no garantizan la demanda futura.</span>
+                            }
+                            else if (!x.EvaluationAvailable)
+                            {
+                                <span>No evaluada: el historial no alcanza para medir la precisión. Usa la recomendación con más cautela.</span>
+                            }
+                            else
+                            {
+                                <span>No pudimos calcular las métricas en esta consulta.</span>
+                            }
+                        </dd>
+                    </dl>
+                    @if (x.IsZeroForecast)
+                    {
+                        <p class="replenishment-note">La demanda estimada es cero. Esto no significa que el producto no vaya a venderse: revisa su historial antes de decidir.</p>
+                    }
+                }
+            </div>
+
+            <div class="form-actions">
+                <a class="btn btn-quiet" asp-controller="Products" asp-action="Details" asp-route-id="@x.ProductId">Ver producto</a>
+                <a class="btn btn-quiet" asp-controller="DemandForecast" asp-action="Index" asp-route-productId="@x.ProductId" asp-route-dataSource="@((int)x.DataSource)" asp-route-trainingPeriod="@((int)TrainingPeriod.Last12Months)" asp-route-forecastHorizon="@x.ForecastHorizon">Ver predicción</a>
+                <a class="btn btn-secondary" asp-action="Index" asp-route-dataSource="@((int)x.DataSource)" asp-route-forecastHorizon="@x.ForecastHorizon">Ver todos los productos</a>
+            </div>
+        </section>
+        <p class="demand-footnote">Calculado el @r.CalculatedAt.ToString("dd/MM/yyyy HH:mm") con las existencias de ese momento. Si registras entradas, salidas o ventas, vuelve a calcular.</p>
+    }
+    else
+    {
+        <div class="stats">
+            <div class="stat">
+                <span class="stat-label">Productos analizados</span>
+                <span class="stat-value">@QuantityFormat.Count(r.TotalProducts)</span>
+                <span class="stat-note">Activos · horizonte de @r.ForecastHorizon días</span>
+            </div>
+            <div class="stat stat-highlight">
+                <span class="stat-label">Requieren reposición</span>
+                <span class="stat-value">@QuantityFormat.Count(r.ProductsRequiringReplenishment)</span>
+                <span class="stat-note">@QuantityFormat.Count(r.PredictiveRecommendations) con demanda estimada · @QuantityFormat.Count(r.NonPredictiveRecommendations) no predictivas</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">No necesitan reponer</span>
+                <span class="stat-value">@QuantityFormat.Count(r.ProductsWithZeroRecommendation)</span>
+                <span class="stat-note">Cantidad recomendada igual a cero · no se listan</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">No se pudieron evaluar</span>
+                <span class="stat-value">@QuantityFormat.Count(r.ProductsNotEvaluated)</span>
+                <span class="stat-note">Falta información; no equivale a cero</span>
+            </div>
+        </div>
+
+        <section class="panel">
+            <div class="result-bar result-bar-top">
+                <span><strong>@QuantityFormat.Count(Model.Items.Count)</strong> @(Model.Items.Count == 1 ? "producto necesita" : "productos necesitan") reposición · primero agotados, luego existencias bajas, próximos al mínimo y sin alerta</span>
+            </div>
+            @if (Model.Items.Count == 0)
+            {
+                <div class="empty">
+                    <span class="empty-icon"><svg class="icon"><use href="#i-check" /></svg></span>
+                    <h3>@(r.TotalProducts == 0 ? "No hay productos activos para calcular recomendaciones." : "Ningún producto necesita reposición para este horizonte.")</h3>
+                    <p>Las existencias actuales cubren la demanda estimada y el nivel mínimo@(r.ProductsNotEvaluated > 0 ? ", salvo los productos que no se pudieron evaluar (abajo)" : "").</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Alerta</th>
+                                <th class="text-end">Existencias</th>
+                                <th class="text-end col-optional">Mínimo</th>
+                                <th class="text-end">Demanda estimada</th>
+                                <th class="text-end">Recomendado</th>
+                                <th class="col-optional">Cálculo</th>
+                                <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var x in Model.Items)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="cell-main">@x.ProductName</span>
+                                        <span class="cell-sub">@x.SKU@(x.AlertType is null ? " · por demanda futura" : "")</span>
+                                    </td>
+                                    <td><partial name="_AlertTypeChip" model="x.AlertType" /></td>
+                                    <td class="text-end num">@QuantityFormat.Quantity(x.CurrentStock, x.UnitOfMeasure)</td>
+                                    <td class="text-end num secondary col-optional">@QuantityFormat.Count(x.MinimumStock)</td>
+                                    <td class="text-end num">@(x.ForecastAvailable ? QuantityFormat.Estimate(x.EstimatedDemand, x.UnitOfMeasure) : "No disponible")</td>
+                                    <td class="text-end num"><strong class="qty-in">@QuantityFormat.Recommended(x.RecommendedQuantity, x.UnitOfMeasure)</strong></td>
+                                    <td class="col-optional"><partial name="_RecommendationTypeChip" model="x.RecommendationType" /></td>
+                                    <td>
+                                        <div class="actions">
+                                            <a class="icon-button" asp-action="Index" asp-route-productId="@x.ProductId" asp-route-dataSource="@((int)x.DataSource)" asp-route-forecastHorizon="@x.ForecastHorizon" title="Ver el cálculo" aria-label="Ver el cálculo de @x.ProductName"><svg class="icon"><use href="#i-restock" /></svg></a>
+                                            <a class="icon-button" asp-controller="Products" asp-action="Details" asp-route-id="@x.ProductId" title="Ver detalle del producto" aria-label="Ver detalle de @x.ProductName"><svg class="icon"><use href="#i-eye" /></svg></a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        @if (r.NotEvaluated.Count > 0)
+        {
+            <section class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">No se pudieron evaluar</h2>
+                    <span class="panel-note">@QuantityFormat.Products(r.NotEvaluated.Count) · no son recomendaciones</span>
+                </div>
+                <ul class="list">
+                    @foreach (var x in r.NotEvaluated)
+                    {
+                        <li>
+                            <div class="list-main">
+                                <span class="cell-main">@x.ProductName</span>
+                                <span class="cell-sub">@x.SKU · @x.Message</span>
+                            </div>
+                            <a class="icon-button" asp-controller="Products" asp-action="Details" asp-route-id="@x.ProductId" title="Ver detalle del producto" aria-label="Ver detalle de @x.ProductName"><svg class="icon"><use href="#i-eye" /></svg></a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        <p class="demand-footnote">Calculado el @r.CalculatedAt.ToString("dd/MM/yyyy HH:mm") con las existencias de ese momento y la demanda estimada de los últimos 12 meses de historial. Las demandas se muestran redondeadas; la cantidad recomendada usa el valor exacto y se redondea hacia arriba. Son sugerencias: no se registran compras ni movimientos.</p>
+    }
+}

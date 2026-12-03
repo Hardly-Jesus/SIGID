@@ -60,7 +60,7 @@ public class FakeAdministratorRepository : IAdministratorRepository
     }
 }
 
-public class FakeSaleRepository : ISaleRepository
+public partial class FakeSaleRepository : ISaleRepository
 {
     private readonly InMemoryDatabase _db;
 

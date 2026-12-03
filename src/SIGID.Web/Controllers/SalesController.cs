@@ -9,7 +9,7 @@ using SIGID.Web.ViewModels;
 namespace SIGID.Web.Controllers;
 
 /// <summary>
-/// Registro de ventas (HU-14 / HU-15) e historial de ventas (HU-16).
+/// Registro de ventas (HU-14 / HU-15) y detalle de una venta. El historial (HU-16) se consulta en Reportes.
 /// Las reglas de la venta y la actualización de existencias están en SaleService.
 /// </summary>
 [Authorize]
@@ -25,48 +25,23 @@ public class SalesController : Controller
     }
 
     // GET: /Sales?productId=1&from=2026-10-01&to=2026-10-20
-    public async Task<IActionResult> Index(int? productId, DateTime? from, DateTime? to, int page = 1, CancellationToken cancellationToken = default)
+    // Corrección 05A: el historial de ventas ahora es el Reporte de ventas; se conservan los filtros.
+    public IActionResult Index(int? productId, DateTime? from, DateTime? to, int page = 1)
+        => RedirectToAction("Index", "Reports", new
+        {
+            type = "Sales",
+            productId,
+            startDate = from?.ToString("yyyy-MM-dd"),
+            endDate = to?.ToString("yyyy-MM-dd"),
+            page = page > 1 ? page : (int?)null
+        });
+
+    // GET: /Sales/Details/5?returnUrl=/Reports?type=Sales...
+    public async Task<IActionResult> Details(int id, string? returnUrl, CancellationToken cancellationToken)
     {
-        var model = new SaleHistoryViewModel
-        {
-            ProductId = productId,
-            From = from,
-            To = to,
-            Products = await _productService.GetAllAsync(cancellationToken)
-        };
+        // El botón de retorno vuelve al reporte con sus filtros (solo direcciones de SIGID).
+        ViewData["ReturnUrl"] = !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index", "Reports", new { type = "Sales" });
 
-        try
-        {
-            // Solo se carga la página visible del historial.
-            var result = await _saleService.GetHistoryPageAsync(model.ToFilter(), page, PagerViewModel.DefaultPageSize, cancellationToken);
-            model.Sales = result.Items;
-            model.TotalCount = result.TotalCount;
-            model.Pager = new PagerViewModel
-            {
-                Page = result.Page,
-                PageSize = result.PageSize,
-                TotalCount = result.TotalCount,
-                TotalPages = result.TotalPages,
-                ItemsName = "ventas",
-                RouteValues = new()
-                {
-                    ["productId"] = productId?.ToString(),
-                    ["from"] = from?.ToString("yyyy-MM-dd"),
-                    ["to"] = to?.ToString("yyyy-MM-dd")
-                }
-            };
-        }
-        catch (BusinessException ex)
-        {
-            ModelState.AddBusinessError(ex);
-        }
-
-        return View(model);
-    }
-
-    // GET: /Sales/Details/5
-    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
-    {
         var sale = await _saleService.GetByIdAsync(id, cancellationToken);
         if (sale is null)
         {

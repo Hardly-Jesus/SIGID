@@ -1,3 +1,4 @@
+using SIGID.Application.DTOs.Reports;
 using SIGID.Application.DTOs.Sales;
 using SIGID.Domain.Entities;
 
@@ -62,4 +63,25 @@ public interface ISaleRepository
     /// Fecha de la primera venta registrada de un producto (null si nunca se vendió).
     /// </summary>
     Task<DateTime?> GetFirstSaleDateAsync(int productId, CancellationToken cancellationToken = default);
+
+    // ---------- Sprint 5 (EP-07): indicadores y reportes ----------
+    // Los límites son [fromDate, toDateExclusive): incluyen todo el último día del período.
+
+    // Con productId solo se consideran las ventas que incluyen ese producto (cada una una vez)
+    // y, en las cantidades, solo las líneas de ese producto.
+
+    /// <summary>
+    /// Cantidad de ventas registradas en el período (cada venta una sola vez, aunque tenga varios detalles).
+    /// </summary>
+    Task<int> CountInPeriodAsync(DateTime fromDate, DateTime toDateExclusive, int? productId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fecha y hora de cada venta del período (para agrupar por día, semana o mes).
+    /// </summary>
+    Task<IReadOnlyList<DateTime>> GetDatesInPeriodAsync(DateTime fromDate, DateTime toDateExclusive, int? productId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cantidad vendida por producto en el período, calculada en la base de datos a partir de los detalles.
+    /// </summary>
+    Task<IReadOnlyList<ProductSoldQuantityDto>> GetSoldQuantitiesByProductAsync(DateTime fromDate, DateTime toDateExclusive, int? productId = null, CancellationToken cancellationToken = default);
 }

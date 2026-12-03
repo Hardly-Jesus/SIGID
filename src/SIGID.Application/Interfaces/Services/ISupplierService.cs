@@ -15,4 +15,9 @@ public interface ISupplierService
     Task UpdateAsync(SupplierDto supplier, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Proveedores que coinciden con la búsqueda (nombre, RNC, correo o teléfono). Sin texto devuelve todos.
+    /// </summary>
+    Task<IReadOnlyList<SupplierDto>> SearchAsync(string? searchTerm, CancellationToken cancellationToken = default);
 }

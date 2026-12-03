@@ -2,7 +2,7 @@
 
 Proyecto académico para la gestión de inventarios y el análisis de la demanda de productos.
 
-**Estado actual: Sprint 4 (EP-05).** Incluye la gestión del catálogo (productos, categorías y proveedores), del inventario (entradas, salidas e historial de movimientos), el acceso protegido del administrador (inicio y cierre de sesión) y la gestión de ventas (registro con actualización automática de existencias e historial), con persistencia en SQL Server mediante Entity Framework Core. Desde el Sprint 4 incluye también el análisis histórico de ventas, la predicción de demanda con ML.NET (algoritmo SSA), la evaluación de su precisión y un generador de datos de prueba para desarrollo.
+**Estado actual: Sprint 5 (EP-06 y EP-07).** Incluye la gestión del catálogo (productos, categorías y proveedores), del inventario (entradas, salidas e historial de movimientos), el acceso protegido del administrador (inicio y cierre de sesión) y la gestión de ventas (registro con actualización automática de existencias e historial), con persistencia en SQL Server mediante Entity Framework Core. Desde el Sprint 4 incluye también el análisis histórico de ventas, la predicción de demanda con ML.NET (algoritmo SSA), la evaluación de su precisión y un generador de datos de prueba para desarrollo. Desde el Sprint 5 incluye niveles mínimos por producto, alertas de existencias bajas o agotadas, recomendaciones de reposición, reportes por períodos y la ampliación del dashboard (ver `docs/EP-06_EP-07_Sprint5.md`).
 
 ## Tecnologías
 
@@ -47,20 +47,22 @@ Los controllers no acceden al `DbContext` ni contienen reglas de negocio; los er
 
 | Módulo | Ruta | Qué permite |
 |---|---|---|
-| Dashboard | `/Dashboard` | Indicadores calculados con los datos reales: productos activos, sin existencias, con stock bajo, movimientos recientes |
+| Dashboard | `/Dashboard` (también `/`) | Pantalla de inicio: bienvenida, existencias en cuatro estados, alertas, movimientos recientes, ventas del período, demanda prevista y reposición sugerida |
 | Productos (HU-05) | `/Products` | Registrar, consultar y editar productos. Categoría y proveedor se eligen de los registrados |
 | Categorías (HU-06) | `/Categories` | CRUD completo. No se elimina una categoría con productos |
 | Proveedores (HU-07) | `/Suppliers` | CRUD completo. Identificación/RNC opcional y única. No se elimina un proveedor con productos |
 | Entradas (HU-08) | `/Inventory/Entries` | Registrar y consultar entradas; suman a las existencias |
 | Salidas (HU-09) | `/Inventory/Exits` | Registrar y consultar salidas; no permiten existencias negativas |
-| Historial (HU-10) | `/Inventory/History` | Movimientos del más reciente al más antiguo, con filtros por producto, tipo y fechas |
 | Inicio de sesión (HU-11/12) | `/Account/Login` | Acceso del administrador con usuario o correo y contraseña. Única pantalla pública |
 | Registrar venta (HU-14/15) | `/Sales/Create` | Venta de uno o varios productos; descuenta existencias y genera una salida por producto |
-| Historial de ventas (HU-16) | `/Sales` | Ventas de la más reciente a la más antigua, con filtros por producto y fechas, y detalle de cada venta (50 por página) |
 | Análisis de ventas (HU-18) | `/SalesAnalysis` | Total, promedio, máximo, mínimo y tendencia de un producto por día, semana o mes, con gráfico y tabla |
 | Predicción (HU-19/20) | `/DemandForecast` | Demanda estimada día por día (1 a 60 días) con el modelo SSA, eligiendo el historial de entrenamiento; total, promedio, rango estimado y comportamiento de las ventas |
 | Precisión del modelo (HU-21) | `/ForecastEvaluation` | MAE, RMSE y WAPE del modelo frente a un modelo de referencia, con ventas ya conocidas y el historial de entrenamiento elegido |
 | Datos de prueba (HU-17) | `/SyntheticData` | Solo en desarrollo y si está habilitado: genera historial simulado en tablas separadas |
+| Nivel mínimo (HU-22) | `/Products/Details/{id}` | Configurar el nivel mínimo sin cambiar existencias; los productos sin mínimo configurado se marcan como pendientes |
+| Alertas (HU-23) | `/InventoryAlerts` | Productos agotados, con existencias bajas o próximos al mínimo (hasta 3 unidades sobre el mínimo), con filtros, búsqueda e indicadores. El menú muestra cuántos hay |
+| Reposición (HU-24) | `/Replenishment` | Cantidad sugerida = demanda estimada (SSA) + nivel mínimo − existencias, para uno o todos los productos |
+| Reportes (HU-10, HU-16, HU-26) | `/Reports` | Único módulo de historial: ventas (por día, semana o mes, por producto) con detalle de cada venta, y movimientos por tipo y producto. `/Inventory/History` y `/Sales` redirigen aquí con sus filtros |
 
 Todas las pantallas, salvo el inicio de sesión y la página de error, requieren una sesión iniciada (HU-13).
 
@@ -210,8 +212,8 @@ En Visual Studio: **Prueba → Ejecutar todas las pruebas**.
 2. Probar usuario o contraseña incorrectos (mismo mensaje en ambos casos, la contraseña no se vuelve a mostrar) y luego iniciar sesión correctamente: se abre el dashboard.
 3. **Ventas → Registrar venta**: agregar dos productos, volver a agregar uno de ellos (se suma la cantidad), quitar uno y confirmar.
 4. Intentar vender más de lo disponible: la venta completa se rechaza y las existencias no cambian.
-5. Verificar en **Productos** y en **Inventario → Historial** que bajaron las existencias y que hay una salida «Venta #N» por producto.
-6. **Ventas → Historial de ventas**: filtrar por producto y por fechas, abrir el detalle y volver.
+5. Verificar en **Productos** y en **Reportes → Reporte de movimientos** que bajaron las existencias y que hay una salida «Venta #N» por producto.
+6. **Reportes → Reporte de ventas**: filtrar por producto y por fechas, abrir el detalle y volver.
 7. **Cerrar sesión**: vuelve al inicio de sesión y las pantallas dejan de estar disponibles.
 8. En SQL Server, revisar `Administrators` (solo hash), `Sales`, `SaleDetails` e `InventoryMovements.SaleId`.
 

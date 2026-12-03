@@ -4,7 +4,7 @@ using SIGID.Domain.Enums;
 
 namespace SIGID.Application.Tests.Fakes;
 
-public class FakeProductRepository : IProductRepository
+public partial class FakeProductRepository : IProductRepository
 {
     private readonly InMemoryDatabase _db;
 
@@ -60,7 +60,7 @@ public class FakeProductRepository : IProductRepository
     }
 }
 
-public class FakeCategoryRepository : ICategoryRepository
+public partial class FakeCategoryRepository : ICategoryRepository
 {
     private readonly InMemoryDatabase _db;
 
@@ -127,7 +127,7 @@ public class FakeCategoryRepository : ICategoryRepository
     }
 }
 
-public class FakeSupplierRepository : ISupplierRepository
+public partial class FakeSupplierRepository : ISupplierRepository
 {
     private readonly InMemoryDatabase _db;
 
@@ -199,7 +199,7 @@ public class FakeSupplierRepository : ISupplierRepository
     }
 }
 
-public class FakeInventoryMovementRepository : IInventoryMovementRepository
+public partial class FakeInventoryMovementRepository : IInventoryMovementRepository
 {
     private readonly InMemoryDatabase _db;
 

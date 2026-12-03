@@ -1,0 +1,23 @@
+@model StockStatus
+@* Estado de las existencias con la regla única (SIGID.Domain.Rules.StockRules). El texto no depende del color. *@
+@switch (Model)
+{
+    case StockStatus.OutOfStock:
+        <span class="chip chip-danger">Agotado</span>
+        break;
+    case StockStatus.Low:
+        <span class="chip chip-low">Existencias bajas</span>
+        break;
+    case StockStatus.NearMinimum:
+        <span class="chip chip-near" title="Hasta 3 unidades por encima del mínimo: conviene revisar la reposición">Próximo al mínimo</span>
+        break;
+    case StockStatus.Normal:
+        <span class="chip chip-active">Sin alerta</span>
+        break;
+    case StockStatus.PendingConfiguration:
+        <span class="chip chip-inactive" title="El nivel mínimo todavía no se configuró">Mínimo pendiente</span>
+        break;
+    default:
+        <span class="chip chip-inactive">Datos inválidos</span>
+        break;
+}

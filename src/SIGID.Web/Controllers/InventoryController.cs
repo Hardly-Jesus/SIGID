@@ -114,49 +114,17 @@ public class InventoryController : Controller
     }
 
     // GET: /Inventory/History?productId=1&type=Entry&from=2026-10-01&to=2026-10-08
-    public async Task<IActionResult> History(int? productId, MovementType? type, DateTime? from, DateTime? to, int page = 1, CancellationToken cancellationToken = default)
-    {
-        var model = new MovementHistoryViewModel
+    // Corrección 05A: el historial de movimientos ahora es el Reporte de movimientos; se conservan los filtros.
+    public IActionResult History(int? productId, MovementType? type, DateTime? from, DateTime? to, int page = 1)
+        => RedirectToAction("Index", "Reports", new
         {
-            ProductId = productId,
-            Type = type,
-            From = from,
-            To = to,
-            Products = await _productService.GetAllAsync(cancellationToken)
-        };
-
-        try
-        {
-            // Solo se carga la página visible; los totales vienen calculados de la base de datos.
-            var result = await _inventoryService.GetHistoryPageAsync(model.ToFilter(), page, PagerViewModel.DefaultPageSize, cancellationToken);
-            model.Movements = result.Items;
-            model.TotalCount = result.TotalCount;
-            model.TotalEntries = result.TotalEntries;
-            model.TotalExits = result.TotalExits;
-            model.Pager = new PagerViewModel
-            {
-                Page = result.Page,
-                PageSize = result.PageSize,
-                TotalCount = result.TotalCount,
-                TotalPages = result.TotalPages,
-                ItemsName = "movimientos",
-                Action = nameof(History),
-                RouteValues = new()
-                {
-                    ["productId"] = productId?.ToString(),
-                    ["type"] = type?.ToString(),
-                    ["from"] = from?.ToString("yyyy-MM-dd"),
-                    ["to"] = to?.ToString("yyyy-MM-dd")
-                }
-            };
-        }
-        catch (BusinessException ex)
-        {
-            ModelState.AddBusinessError(ex);
-        }
-
-        return View(model);
-    }
+            type = "Movements",
+            productId,
+            movementType = type?.ToString(),
+            startDate = from?.ToString("yyyy-MM-dd"),
+            endDate = to?.ToString("yyyy-MM-dd"),
+            page = page > 1 ? page : (int?)null
+        });
 
     // Carga una página de entradas o de salidas.
     private async Task LoadPageAsync(MovementListViewModel model, int page, string action, CancellationToken cancellationToken)

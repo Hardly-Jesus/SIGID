@@ -1,0 +1,15 @@
+@using SIGID.Application.DTOs.Replenishment
+@model RecommendationType
+@* Diferencia el cálculo con demanda estimada del cálculo solo con el nivel mínimo (HU-24). *@
+@switch (Model)
+{
+    case RecommendationType.Predictive:
+        <span class="chip chip-estimate chip-flush" title="Usa la demanda estimada por el modelo SSA">Con demanda estimada</span>
+        break;
+    case RecommendationType.MinimumOnly:
+        <span class="chip chip-inactive" title="Sin predicción válida: solo recupera el nivel mínimo">No predictivo</span>
+        break;
+    default:
+        <span class="chip chip-inactive">No disponible</span>
+        break;
+}

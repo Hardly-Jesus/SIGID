@@ -84,4 +84,17 @@ public class SupplierRepository : ISupplierRepository
             .Select(g => new { SupplierId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.SupplierId, x => x.Count, cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Supplier>> SearchAsync(string searchTerm, CancellationToken cancellationToken = default)
+    {
+        var pattern = SearchPattern.Contains(searchTerm);
+        return await _context.Suppliers
+            .AsNoTracking()
+            .Where(s => EF.Functions.Like(s.Name, pattern, SearchPattern.Escape)
+                     || (s.Identification != null && EF.Functions.Like(s.Identification, pattern, SearchPattern.Escape))
+                     || (s.Email != null && EF.Functions.Like(s.Email, pattern, SearchPattern.Escape))
+                     || (s.Phone != null && EF.Functions.Like(s.Phone, pattern, SearchPattern.Escape)))
+            .OrderBy(s => s.Name)
+            .ToListAsync(cancellationToken);
+    }
 }

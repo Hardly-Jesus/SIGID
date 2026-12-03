@@ -8,7 +8,7 @@
 }
 
 @section PageActions {
-    <a class="btn btn-quiet" asp-action="Index"><svg class="icon"><use href="#i-receipt" /></svg> Historial de ventas</a>
+    <a class="btn btn-quiet" asp-controller="Reports" asp-action="Index" asp-route-type="Sales"><svg class="icon"><use href="#i-receipt" /></svg> Reporte de ventas</a>
 }
 
 @if (Model.Products.Count == 0 && Model.Lines.Count == 0)
@@ -152,7 +152,7 @@ else
         }
 
         <div class="form-actions">
-            <a class="btn btn-quiet" asp-action="Index">Cancelar</a>
+            <a class="btn btn-quiet" asp-controller="Reports" asp-action="Index" asp-route-type="Sales">Cancelar</a>
             <button type="submit" name="command" value="confirm" class="btn btn-primary" disabled="@(Model.Lines.Count == 0)">
                 <svg class="icon"><use href="#i-check" /></svg> Confirmar venta
             </button>

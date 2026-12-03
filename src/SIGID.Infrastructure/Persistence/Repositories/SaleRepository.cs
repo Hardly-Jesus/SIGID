@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SIGID.Application.DTOs.Reports;
 using SIGID.Application.DTOs.Sales;
 using SIGID.Application.Interfaces.Repositories;
 using SIGID.Domain.Entities;
@@ -162,5 +163,55 @@ public class SaleRepository : ISaleRepository
             .Where(d => d.ProductId == productId)
             .Select(d => (DateTime?)d.Sale!.Date)
             .MinAsync(cancellationToken);
+    }
+
+    public async Task<int> CountInPeriodAsync(DateTime fromDate, DateTime toDateExclusive, int? productId = null, CancellationToken cancellationToken = default)
+    {
+        // Se cuentan ventas (no detalles): una venta con varios productos cuenta una vez.
+        return await SalesInPeriod(fromDate, toDateExclusive, productId).CountAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DateTime>> GetDatesInPeriodAsync(DateTime fromDate, DateTime toDateExclusive, int? productId = null, CancellationToken cancellationToken = default)
+    {
+        return await SalesInPeriod(fromDate, toDateExclusive, productId)
+            .Select(s => s.Date)
+            .ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<Sale> SalesInPeriod(DateTime fromDate, DateTime toDateExclusive, int? productId)
+    {
+        var query = _context.Sales.AsNoTracking().Where(s => s.Date >= fromDate && s.Date < toDateExclusive);
+        return productId.HasValue ? query.Where(s => s.Details.Any(d => d.ProductId == productId.Value)) : query;
+    }
+
+    public async Task<IReadOnlyList<ProductSoldQuantityDto>> GetSoldQuantitiesByProductAsync(DateTime fromDate, DateTime toDateExclusive, int? productId = null, CancellationToken cancellationToken = default)
+    {
+        var totals = await _context.SaleDetails
+            .AsNoTracking()
+            .Where(d => d.Sale!.Date >= fromDate && d.Sale.Date < toDateExclusive)
+            .Where(d => productId == null || d.ProductId == productId)
+            .GroupBy(d => d.ProductId)
+            .Select(g => new { ProductId = g.Key, Quantity = g.Sum(d => d.Quantity), SalesCount = g.Select(d => d.SaleId).Distinct().Count() })
+            .ToListAsync(cancellationToken);
+
+        var ids = totals.Select(t => t.ProductId).ToList();
+        var products = await _context.Products
+            .AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.SKU, p.Name, p.UnitOfMeasure, p.IsActive })
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        return totals
+            .Where(t => products.ContainsKey(t.ProductId))
+            .Select(t =>
+            {
+                var p = products[t.ProductId];
+                return new ProductSoldQuantityDto
+                {
+                    ProductId = t.ProductId, SKU = p.SKU, ProductName = p.Name, UnitOfMeasure = p.UnitOfMeasure,
+                    IsActive = p.IsActive, Quantity = t.Quantity, SalesCount = t.SalesCount
+                };
+            })
+            .ToList();
     }
 }

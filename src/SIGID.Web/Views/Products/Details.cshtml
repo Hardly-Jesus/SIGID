@@ -1,0 +1,115 @@
+@using SIGID.Application.DTOs.Inventory
+@model ProductDetailsViewModel
+@{
+    var p = Model.Product;
+    ViewData["Title"] = p.Name;
+    ViewData["Subtitle"] = $"{p.SKU} · {p.CategoryName}";
+}
+
+@section PageActions {
+    <a class="btn btn-quiet" asp-action="Index"><svg class="icon"><use href="#i-back" /></svg> Productos</a>
+    <a class="btn btn-secondary" asp-action="Edit" asp-route-id="@p.Id"><svg class="icon"><use href="#i-edit" /></svg> Editar</a>
+}
+
+@if (!p.IsActive)
+{
+    <div class="notice notice-info" role="status">
+        <svg class="icon"><use href="#i-info" /></svg>
+        <span>Este producto está inactivo. Conserva su nivel mínimo, pero no aparece en las alertas ni en las recomendaciones operativas.</span>
+    </div>
+}
+
+<div class="stats stats-flush">
+    <div class="stat">
+        <span class="stat-label">Existencias actuales</span>
+        <span class="stat-value">@QuantityFormat.Count(p.CurrentStock) <small>@p.UnitOfMeasure</small></span>
+        <span class="stat-note">Cambian con entradas, salidas y ventas</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Nivel mínimo</span>
+        @if (p.IsMinimumStockConfigured)
+        {
+            <span class="stat-value">@QuantityFormat.Count(p.MinimumStock) <small>@p.UnitOfMeasure</small></span>
+            <span class="stat-note">Por debajo o igual, las existencias son bajas</span>
+        }
+        else
+        {
+            <span class="stat-value stat-value-sm">Pendiente de configurar</span>
+            <span class="stat-note">Sin un mínimo no se generan alertas de existencias bajas</span>
+        }
+    </div>
+    <div class="stat">
+        <span class="stat-label">Stock máximo</span>
+        <span class="stat-value">@QuantityFormat.Count(p.MaximumStock) <small>@p.UnitOfMeasure</small></span>
+        <span class="stat-note">Umbral de referencia</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Estado de las existencias</span>
+        <span class="stat-value stat-value-sm"><partial name="_StockLevelChip" model="Model.StockStatus" /></span>
+        <span class="stat-note">Calculado con las existencias de este momento</span>
+    </div>
+</div>
+
+<div class="dash-grid dash-grid-flush">
+    <section class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Nivel mínimo de existencias</h2>
+        </div>
+        <form asp-action="UpdateMinimumStock" asp-route-id="@p.Id" method="post" novalidate class="panel-body">
+            <div class="field">
+                <label class="field-label required" for="minimumStock">Nivel mínimo (@p.UnitOfMeasure)</label>
+                <input class="input num @(Model.MinimumStockError is null ? "" : "input-validation-error")" type="text" id="minimumStock" name="minimumStock"
+                       value="@Model.MinimumStockInput" inputmode="numeric" autocomplete="off" maxlength="12"
+                       aria-describedby="minimumStock-help" aria-invalid="@(Model.MinimumStockError is null ? "false" : "true")" />
+                @if (Model.MinimumStockError is not null)
+                {
+                    <span class="field-validation-error" role="alert">@Model.MinimumStockError</span>
+                }
+                <span class="field-hint" id="minimumStock-help">Cantidad entera en @p.UnitOfMeasure. Puede ser cero. Solo cambia el nivel mínimo: no modifica las existencias, no registra movimientos ni crea compras.</span>
+            </div>
+            <div class="form-actions form-actions-inline">
+                <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check" /></svg> Guardar nivel mínimo</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Datos del producto</h2>
+        </div>
+        <div class="panel-body">
+            <dl class="detail-list detail-list-flush">
+                <dt>SKU</dt><dd class="sku">@p.SKU</dd>
+                <dt>Categoría</dt><dd>@p.CategoryName</dd>
+                <dt>Proveedor</dt><dd>@p.SupplierName</dd>
+                <dt>Unidad de medida</dt><dd>@p.UnitOfMeasure</dd>
+                <dt>Estado</dt><dd><partial name="_ActiveChip" model="p.IsActive" /></dd>
+                @if (!string.IsNullOrEmpty(p.Description))
+                {
+                    <dt>Descripción</dt><dd>@p.Description</dd>
+                }
+            </dl>
+        </div>
+        <ul class="list">
+            <li>
+                <div class="list-main"><span class="cell-main">Alertas de inventario</span><span class="cell-sub">Productos agotados o con existencias bajas</span></div>
+                <a class="icon-button" asp-controller="InventoryAlerts" asp-action="Index" asp-route-q="@p.SKU" title="Ver alertas" aria-label="Ver alertas de @p.Name"><svg class="icon"><use href="#i-bell" /></svg></a>
+            </li>
+            @if (p.IsActive)
+            {
+                <li>
+                    <div class="list-main"><span class="cell-main">Recomendación de reposición</span><span class="cell-sub">Con la demanda estimada y el nivel mínimo</span></div>
+                    <a class="icon-button" asp-controller="Replenishment" asp-action="Index" asp-route-productId="@p.Id" title="Ver recomendación" aria-label="Ver recomendación de @p.Name"><svg class="icon"><use href="#i-restock" /></svg></a>
+                </li>
+                <li>
+                    <div class="list-main"><span class="cell-main">Registrar entrada</span><span class="cell-sub">Aumentar las existencias</span></div>
+                    <a class="icon-button" asp-controller="Inventory" asp-action="CreateEntry" asp-route-productId="@p.Id" title="Registrar entrada" aria-label="Registrar entrada de @p.Name"><svg class="icon"><use href="#i-entry" /></svg></a>
+                </li>
+            }
+            <li>
+                <div class="list-main"><span class="cell-main">Historial de movimientos</span><span class="cell-sub">Entradas y salidas de este producto</span></div>
+                <a class="icon-button" asp-controller="Reports" asp-action="Index" asp-route-type="Movements" asp-route-productId="@p.Id" title="Ver historial" aria-label="Ver historial de @p.Name"><svg class="icon"><use href="#i-history" /></svg></a>
+            </li>
+        </ul>
+    </section>
+</div>

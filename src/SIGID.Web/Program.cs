@@ -9,6 +9,8 @@ using SIGID.Application.Services.Dashboard;
 using SIGID.Application.Services.Demand;
 using SIGID.Application.Services.Inventory;
 using SIGID.Application.Services.Products;
+using SIGID.Application.Services.Replenishment;
+using SIGID.Application.Services.Reports;
 using SIGID.Application.Services.Sales;
 using SIGID.Application.Services.Suppliers;
 using SIGID.Infrastructure;
@@ -19,7 +21,15 @@ var builder = WebApplication.CreateBuilder(args);
 // ---------------------------------------------------------------
 // MVC
 // ---------------------------------------------------------------
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Mensajes de conversión en español (por ejemplo, cuando se escribe texto o decimales en un campo entero).
+    var messages = options.ModelBindingMessageProvider;
+    messages.SetAttemptedValueIsInvalidAccessor((value, field) => $"El valor «{value}» no es válido para {field}.");
+    messages.SetValueMustBeANumberAccessor(field => $"{field} debe ser un número.");
+    messages.SetValueIsInvalidAccessor(value => $"El valor «{value}» no es válido.");
+    messages.SetValueMustNotBeNullAccessor(field => $"{field} es obligatorio.");
+});
 
 // ---------------------------------------------------------------
 // Capa Infrastructure: DbContext (SQL Server) + repositorios
@@ -56,6 +66,13 @@ builder.Services.AddScoped<IDemandHistoryService, DemandHistoryService>();
 builder.Services.AddScoped<ISalesAnalysisService, SalesAnalysisService>();
 builder.Services.AddScoped<IDemandForecastService, DemandForecastService>();
 builder.Services.AddScoped<IDemandForecastEvaluationService, DemandForecastEvaluationService>();
+
+// ---------------------------------------------------------------
+// Sprint 5: alertas y reposición (EP-06), reportes (EP-07)
+// ---------------------------------------------------------------
+builder.Services.AddScoped<IInventoryAlertService, InventoryAlertService>();
+builder.Services.AddScoped<IReplenishmentRecommendationService, ReplenishmentRecommendationService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 
 // ---------------------------------------------------------------
 // Autenticación del administrador (cookies) — HU-11 / HU-12

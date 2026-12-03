@@ -57,7 +57,11 @@ public class InMemoryDatabase
         return supplier;
     }
 
-    public Product AddProduct(string sku, Category category, Supplier supplier, int currentStock = 0, int minimumStock = 0, bool isActive = true)
+    /// <summary>
+    /// minimumConfigured: si es null se aplica la misma regla de la migración del Sprint 5 (mínimo &gt; 0 = configurado).
+    /// </summary>
+    public Product AddProduct(string sku, Category category, Supplier supplier, int currentStock = 0, int minimumStock = 0, bool isActive = true,
+        bool? minimumConfigured = null, string unit = "UND", int? maximumStock = null)
     {
         var product = new Product
         {
@@ -66,9 +70,10 @@ public class InMemoryDatabase
             Name = "Producto " + sku,
             CategoryId = category.Id,
             SupplierId = supplier.Id,
-            UnitOfMeasure = "UND",
+            UnitOfMeasure = unit,
             MinimumStock = minimumStock,
-            MaximumStock = Math.Max(minimumStock, 100),
+            IsMinimumStockConfigured = minimumConfigured ?? minimumStock > 0,
+            MaximumStock = maximumStock ?? Math.Max(minimumStock, 100),
             CurrentStock = currentStock,
             IsActive = isActive
         };

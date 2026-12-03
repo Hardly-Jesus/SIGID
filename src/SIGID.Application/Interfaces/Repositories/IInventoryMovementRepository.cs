@@ -1,3 +1,4 @@
+using SIGID.Application.DTOs.Reports;
 using SIGID.Domain.Entities;
 using SIGID.Domain.Enums;
 
@@ -51,4 +52,16 @@ public interface IInventoryMovementRepository
     Task<IReadOnlyList<InventoryMovement>> GetByDateRangeAsync(DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<InventoryMovement>> GetRecentAsync(int count, CancellationToken cancellationToken = default);
+
+    // ---------- Sprint 5 (EP-07): indicadores y reportes ([fromDate, toDateExclusive)) ----------
+
+    /// <summary>
+    /// Número de entradas y salidas del período (y cuántas salidas vienen de ventas).
+    /// </summary>
+    Task<MovementCountsDto> CountByTypeAsync(int? productId, DateTime fromDate, DateTime toDateExclusive, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Movimientos y unidades por producto en el período, separados por tipo (calculado en la base de datos).
+    /// </summary>
+    Task<IReadOnlyList<ProductMovementTotalsDto>> GetTotalsByProductAsync(int? productId, MovementType? movementType, DateTime fromDate, DateTime toDateExclusive, CancellationToken cancellationToken = default);
 }

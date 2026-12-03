@@ -58,4 +58,10 @@ public class DemandChartViewModel
     public string? DividerLabel { get; set; }
 
     public bool HasBand => LowerBound is not null && UpperBound is not null;
+
+    /// <summary>
+    /// Formato opcional de los valores que se ven al pasar el cursor (por ejemplo, estimaciones redondeadas).
+    /// Si es null se usa el formato de siempre (hasta 2 decimales).
+    /// </summary>
+    public Func<DemandChartSeriesKind, double, string>? FormatValue { get; set; }
 }

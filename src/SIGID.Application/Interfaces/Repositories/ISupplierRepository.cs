@@ -29,4 +29,9 @@ public interface ISupplierRepository
     /// Cantidad de productos por proveedor (clave: Id del proveedor).
     /// </summary>
     Task<Dictionary<int, int>> GetProductCountsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Proveedores cuyo nombre, identificación (RNC), correo o teléfono contiene el término.
+    /// </summary>
+    Task<IReadOnlyList<Supplier>> SearchAsync(string searchTerm, CancellationToken cancellationToken = default);
 }

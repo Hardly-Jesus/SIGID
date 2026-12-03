@@ -7,10 +7,8 @@ namespace SIGID.Web.Controllers;
 [Authorize]
 public class HomeController : Controller
 {
-    public IActionResult Index()
-    {
-        return View();
-    }
+    // Corrección 01: el Dashboard es la única página principal. La ruta anterior de Inicio redirige allí.
+    public IActionResult Index() => RedirectToAction("Index", "Dashboard");
 
     // La página de error debe poder mostrarse aunque no haya sesión.
     [AllowAnonymous]

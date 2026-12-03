@@ -15,4 +15,9 @@ public interface ICategoryService
     Task UpdateAsync(CategoryDto category, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Categorías que coinciden con la búsqueda (nombre o descripción). Sin texto devuelve todas.
+    /// </summary>
+    Task<IReadOnlyList<CategoryDto>> SearchAsync(string? searchTerm, CancellationToken cancellationToken = default);
 }

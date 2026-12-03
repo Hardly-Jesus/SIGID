@@ -140,7 +140,7 @@
                 {
                     var tip = Model.Labels[i] + string.Concat(Model.Series
                         .Where(s => s.Values[i].HasValue)
-                        .Select(s => $" · {s.Name}: {DemandFormat.Quantity(s.Values[i]!.Value)}"));
+                        .Select(s => $" · {s.Name}: {(Model.FormatValue is { } fmt ? fmt(s.Kind, s.Values[i]!.Value) : DemandFormat.Quantity(s.Values[i]!.Value))}"));
                     <rect class="chart-hit" x="@F(Math.Max(0, X(i) - slot / 2))" y="0" width="@F(Math.Min(slot, Width))" height="@F(Height)"><title>@tip</title></rect>
                 }
             </svg>

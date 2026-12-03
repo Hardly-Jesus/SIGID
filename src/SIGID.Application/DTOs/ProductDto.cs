@@ -27,6 +27,11 @@ public class ProductDto
 
     public int MinimumStock { get; set; }
 
+    /// <summary>
+    /// false si el nivel mínimo todavía no se configuró expresamente (productos anteriores al Sprint 5 con mínimo 0).
+    /// </summary>
+    public bool IsMinimumStockConfigured { get; set; }
+
     public int MaximumStock { get; set; }
 
     /// <summary>

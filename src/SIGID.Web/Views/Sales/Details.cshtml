@@ -9,7 +9,7 @@
 }
 
 @section PageActions {
-    <a class="btn btn-quiet" asp-action="Index"><svg class="icon"><use href="#i-back" /></svg> Historial de ventas</a>
+    <a class="btn btn-quiet" href="@ViewData["ReturnUrl"]"><svg class="icon"><use href="#i-back" /></svg> Reporte de ventas</a>
     <a class="btn btn-primary" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg> Registrar venta</a>
 }
 

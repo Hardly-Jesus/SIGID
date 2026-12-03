@@ -1,0 +1,296 @@
+@using SIGID.Application.DTOs.Demand
+@using SIGID.Application.DTOs.Reports
+@model ReportsViewModel
+@{
+    ViewData["Title"] = "Reportes";
+    ViewData["Subtitle"] = "Ventas y movimientos de inventario por períodos";
+    var f = Model.Filter;
+    var isSales = f.Type != ReportType.Movements;
+    var period = Model.Period;
+    string? D(DateTime? d) => d?.ToString("yyyy-MM-dd");
+    // Dirección actual del reporte: el detalle de una venta vuelve aquí con los mismos filtros.
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var productName = f.ProductId is { } pid ? Model.Products.FirstOrDefault(p => p.Id == pid)?.Name : null;
+}
+
+@section PageActions {
+    <a class="btn btn-quiet" asp-controller="Dashboard" asp-action="Index" asp-route-startDate="@D(period?.StartDate)" asp-route-endDate="@D(period?.EndDate)"><svg class="icon"><use href="#i-back" /></svg> Dashboard</a>
+}
+
+<nav class="report-tabs" aria-label="Tipo de reporte">
+    <a class="btn @(isSales ? "btn-primary" : "btn-quiet")" aria-current="@(isSales ? "page" : null)" asp-action="Index" asp-route-type="Sales" asp-route-startDate="@D(f.StartDate)" asp-route-endDate="@D(f.EndDate)" asp-route-productId="@f.ProductId"><svg class="icon"><use href="#i-receipt" /></svg> Reporte de ventas</a>
+    <a class="btn @(!isSales ? "btn-primary" : "btn-quiet")" aria-current="@(!isSales ? "page" : null)" asp-action="Index" asp-route-type="Movements" asp-route-startDate="@D(f.StartDate)" asp-route-endDate="@D(f.EndDate)" asp-route-productId="@f.ProductId"><svg class="icon"><use href="#i-history" /></svg> Reporte de movimientos</a>
+</nav>
+
+<section class="panel">
+    <form method="get" asp-action="Index" class="filters @(isSales ? "filters-report-sales" : "filters-report-movements")" role="search">
+        <input type="hidden" name="type" value="@(isSales ? "Sales" : "Movements")" />
+        <div class="field">
+            <label class="field-label" for="startDate">Desde</label>
+            <input class="input" type="date" id="startDate" name="startDate" value="@D(f.StartDate ?? period?.StartDate)" />
+        </div>
+        <div class="field">
+            <label class="field-label" for="endDate">Hasta</label>
+            <input class="input" type="date" id="endDate" name="endDate" value="@D(f.EndDate ?? period?.EndDate)" />
+        </div>
+        <div class="field">
+            <label class="field-label" for="productId">Producto</label>
+            <select class="select" id="productId" name="productId">
+                <option value="">Todos los productos</option>
+                @foreach (var p in Model.Products)
+                {
+                    <option value="@p.Id" selected="@(p.Id == f.ProductId)">@p.SKU — @p.Name@(p.IsActive ? "" : " (inactivo)")</option>
+                }
+            </select>
+        </div>
+        @if (isSales)
+        {
+            <div class="field">
+                <label class="field-label" for="groupBy">Mostrar por</label>
+                <select class="select" id="groupBy" name="groupBy">
+                    <option value="Day" selected="@(f.GroupBy == SalesGrouping.Day)">Día</option>
+                    <option value="Week" selected="@(f.GroupBy == SalesGrouping.Week)">Semana</option>
+                    <option value="Month" selected="@(f.GroupBy == SalesGrouping.Month)">Mes</option>
+                </select>
+            </div>
+        }
+        else
+        {
+            <div class="field">
+                <label class="field-label" for="movementType">Tipo</label>
+                <select class="select" id="movementType" name="movementType">
+                    <option value="">Entradas y salidas</option>
+                    <option value="Entry" selected="@(f.MovementType == MovementType.Entry)">Solo entradas</option>
+                    <option value="Exit" selected="@(f.MovementType == MovementType.Exit)">Solo salidas</option>
+                </select>
+            </div>
+        }
+        <div class="filters-actions">
+            <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-filter" /></svg> Consultar</button>
+        </div>
+    </form>
+    <p class="filters-hint">
+        @if (period is not null)
+        {
+            <span>Período consultado: del <strong>@period.StartDate.ToString("dd/MM/yyyy")</strong> al <strong>@period.EndDate.ToString("dd/MM/yyyy")</strong>, incluido el último día@(period.IsDefault ? " (últimos 30 días, período inicial)" : "").</span>
+        }
+        @(isSales ? " Solo ventas reales registradas; los datos de prueba no se incluyen. SIGID no registra precios, por eso el reporte muestra ventas y unidades, no importes." : " Movimientos registrados en el inventario, incluidas las salidas generadas por ventas.")
+        @if (isSales && productName is not null)
+        {
+            <span> Con <strong>@productName</strong>: se cuentan las ventas que lo incluyen (cada una una vez) y solo sus unidades.</span>
+        }
+    </p>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert">
+            <svg class="icon"><use href="#i-alert" /></svg><span>@Model.ErrorMessage</span>
+        </div>
+    }
+</section>
+
+@if (isSales && Model.Sales is { IsSuccessful: true } sr)
+{
+    var sum = sr.Summary;
+    <div class="stats">
+        <div class="stat" data-accent="sales">
+            <span class="stat-label">Ventas del período</span>
+            <span class="stat-value">@QuantityFormat.Count(sum.TotalSales)</span>
+            <span class="stat-note">Cada venta se cuenta una vez</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Unidades vendidas</span>
+            <span class="stat-value stat-value-sm">@QuantityFormat.Units(sum.UnitsSold)</span>
+            <span class="stat-note">Por unidad de medida</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Productos vendidos</span>
+            <span class="stat-value">@QuantityFormat.Count(sum.UnitsSold.Sum(u => u.ProductCount))</span>
+            <span class="stat-note">Productos distintos</span>
+        </div>
+    </div>
+
+    @if (sum.TotalSales == 0)
+    {
+        <section class="panel">
+            <div class="empty">
+                <span class="empty-icon"><svg class="icon"><use href="#i-receipt" /></svg></span>
+                <h3>No encontramos ventas con estos filtros.</h3>
+                <p>Prueba otro período o selecciona todos los productos.</p>
+            </div>
+        </section>
+    }
+    else
+    {
+        <div class="dash-grid dash-grid-flush">
+            <section class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Ventas @DemandFormat.GroupingUnit(f.GroupBy)</h2>
+                    <span class="panel-note">Incluye los períodos sin ventas</span>
+                </div>
+                <div class="table-wrap table-scroll">
+                    <table class="table">
+                        <thead><tr><th>Período</th><th class="text-end">Ventas</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in sum.SalesByPeriod.Reverse())
+                            {
+                                <tr>
+                                    <td>@(f.GroupBy == SalesGrouping.Day ? g.PeriodStart.ToString("dd/MM/yyyy") : f.GroupBy == SalesGrouping.Month ? DemandFormat.Period(g.PeriodStart, SalesGrouping.Month) : $"{g.PeriodStart:dd/MM} – {g.PeriodEnd:dd/MM/yyyy}")</td>
+                                    <td class="text-end num @(g.SalesCount == 0 ? "muted" : "")">@QuantityFormat.Count(g.SalesCount)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Productos más vendidos</h2>
+                    <span class="panel-note">Comparados dentro de la misma unidad</span>
+                </div>
+                <div class="table-wrap table-scroll">
+                    <table class="table">
+                        <thead><tr><th>Producto</th><th class="text-end">Cantidad</th><th class="text-end col-optional">Ventas</th></tr></thead>
+                        <tbody>
+                            @foreach (var group in sum.TopSellingProducts)
+                            {
+                                <tr class="row-group"><td colspan="3">En @group.UnitOfMeasure</td></tr>
+                                @foreach (var t in group.Products)
+                                {
+                                    <tr>
+                                        <td><span class="cell-main">@t.ProductName</span><span class="cell-sub sku">@t.SKU@(t.IsActive ? "" : " · Inactivo")</span></td>
+                                        <td class="text-end num">@QuantityFormat.Quantity(t.Quantity, t.UnitOfMeasure)</td>
+                                        <td class="text-end num secondary col-optional">@QuantityFormat.Count(t.SalesCount)</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Ventas registradas</h2>
+                <span class="panel-note">De la más reciente a la más antigua</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>N.º</th>
+                            <th>Fecha</th>
+                            <th>Productos</th>
+                            <th class="text-end">@(productName is null ? "Unidades" : "Unidades del producto")</th>
+                            <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sale in sr.Sales)
+                        {
+                            <tr>
+                                <td class="muted num">#@sale.SaleId</td>
+                                <td class="nowrap"><span class="cell-main num">@sale.SaleDate.ToString("dd/MM/yyyy")</span><span class="cell-sub num">@sale.SaleDate.ToString("HH:mm")</span></td>
+                                <td>
+                                    <span class="cell-main">@string.Join(", ", sale.Items.Take(2).Select(i => i.ProductName))@(sale.Items.Count > 2 ? $" y {sale.Items.Count - 2} más" : "")</span>
+                                    <span class="cell-sub">@QuantityFormat.Products(sale.ProductCount)</span>
+                                </td>
+                                <td class="text-end num">@QuantityFormat.Units(sale.Units)</td>
+                                <td>
+                                    <div class="actions">
+                                        <a class="icon-button" asp-controller="Sales" asp-action="Details" asp-route-id="@sale.SaleId" asp-route-returnUrl="@returnUrl" title="Ver detalle de la venta" aria-label="Ver detalle de la venta @sale.SaleId"><svg class="icon"><use href="#i-eye" /></svg></a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="_Pager" model="Model.Pager" />
+        </section>
+    }
+}
+else if (!isSales && Model.Movements is { IsSuccessful: true } mr)
+{
+    var sum = mr.Summary;
+    <div class="stats">
+        <div class="stat">
+            <span class="stat-label">Movimientos</span>
+            <span class="stat-value">@QuantityFormat.Count(sum.TotalMovements)</span>
+            <span class="stat-note">Registros del período</span>
+        </div>
+        <div class="stat" data-accent="entries">
+            <span class="stat-label">Entradas</span>
+            <span class="stat-value">@QuantityFormat.Count(sum.TotalEntries)</span>
+            <span class="stat-note">Movimientos de entrada</span>
+        </div>
+        <div class="stat" data-accent="exits">
+            <span class="stat-label">Salidas</span>
+            <span class="stat-value">@QuantityFormat.Count(sum.TotalExits)</span>
+            <span class="stat-note">@QuantityFormat.Count(sum.ExitsFromSales) generadas por ventas</span>
+        </div>
+    </div>
+
+    @if (sum.TotalMovements == 0)
+    {
+        <section class="panel">
+            <div class="empty">
+                <span class="empty-icon"><svg class="icon"><use href="#i-history" /></svg></span>
+                <h3>No encontramos movimientos con estos filtros.</h3>
+                <p>Prueba otro período, otro tipo de movimiento o selecciona todos los productos.</p>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Unidades movidas por producto</h2>
+                <span class="panel-note">Cada producto en su unidad de medida; no se suman unidades distintas</span>
+            </div>
+            <div class="table-wrap table-scroll">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th class="text-end">Entradas</th>
+                            <th class="text-end">Unidades que entraron</th>
+                            <th class="text-end">Salidas</th>
+                            <th class="text-end">Unidades que salieron</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in sum.ByProduct)
+                        {
+                            <tr>
+                                <td><span class="cell-main">@p.ProductName</span><span class="cell-sub sku">@p.SKU@(p.IsActive ? "" : " · Inactivo")</span></td>
+                                <td class="text-end num secondary">@QuantityFormat.Count(p.EntryCount)</td>
+                                <td class="text-end num"><span class="qty-in">+@QuantityFormat.Quantity(p.EntryQuantity, p.UnitOfMeasure)</span></td>
+                                <td class="text-end num secondary">@QuantityFormat.Count(p.ExitCount)</td>
+                                <td class="text-end num">−@QuantityFormat.Quantity(p.ExitQuantity, p.UnitOfMeasure)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Movimientos registrados</h2>
+                <span class="panel-note">De los más recientes a los más antiguos</span>
+            </div>
+            @{
+                var rows = mr.Movements.Select(m => new InventoryMovementDto
+                {
+                    Id = m.MovementId, ProductId = m.ProductId, ProductSku = m.SKU, ProductName = m.ProductName, UnitOfMeasure = m.UnitOfMeasure,
+                    MovementType = m.MovementType, Quantity = m.Quantity, Date = m.MovementDate, Description = m.Description, StockAfter = m.StockAfter, SaleId = m.SaleId
+                }).ToList();
+            }
+            <partial name="_MovementTable" model="rows" />
+            <partial name="_Pager" model="Model.Pager" />
+        </section>
+    }
+}

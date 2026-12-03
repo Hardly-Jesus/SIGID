@@ -5,49 +5,79 @@
     var success = TempData["SuccessMessage"] as string;
 }
 
-<div class="auth-card">
-    <div class="brand auth-brand">
-        <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" /><path d="M9 21.5h14M9 16h10M9 10.5h6" /></svg>
-        </span>
-        <span class="brand-text">
-            <strong>SIGID</strong>
-            <small>Inventarios y demanda</small>
-        </span>
+<div class="auth-shell">
+    @* Área de acceso: logo completo oficial y formulario (la lógica del formulario no cambió). *@
+    <div class="auth-access">
+        <div class="auth-card">
+            <img class="auth-logo" src="~/img/brand/sigid-logo-completo.png" asp-append-version="true"
+                 width="466" height="432"
+                 alt="SIGID — Sistema Inteligente de Gestión de Inventarios y Demanda" />
+
+            <section class="panel auth-panel">
+                <form asp-action="Login" method="post" novalidate class="auth-form" data-submit-once>
+                    <div class="auth-heading">
+                        <h1>Iniciar sesión</h1>
+                        <p>Acceso para el administrador del sistema.</p>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(success))
+                    {
+                        <div class="notice notice-success" role="status">
+                            <svg class="icon"><use href="#i-check" /></svg><span>@success</span>
+                        </div>
+                    }
+
+                    <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
+
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <div class="field">
+                        <label asp-for="UserNameOrEmail" class="field-label required"></label>
+                        <input asp-for="UserNameOrEmail" class="input" autocomplete="username" autofocus maxlength="150" />
+                        <span asp-validation-for="UserNameOrEmail"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="Password" class="field-label required"></label>
+                        @* El valor nunca se vuelve a mostrar: value vacío siempre. *@
+                        <input asp-for="Password" class="input" type="password" autocomplete="current-password" value="" />
+                        <span asp-validation-for="Password"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary auth-submit">Iniciar sesión</button>
+                </form>
+            </section>
+        </div>
     </div>
 
-    <section class="panel">
-        <form asp-action="Login" method="post" novalidate class="auth-form" data-submit-once>
-            <div class="auth-heading">
-                <h1>Iniciar sesión</h1>
-                <p>Acceso para el administrador del sistema.</p>
-            </div>
-
-            @if (!string.IsNullOrEmpty(success))
-            {
-                <div class="notice notice-success" role="status">
-                    <svg class="icon"><use href="#i-check" /></svg><span>@success</span>
-                </div>
-            }
-
-            <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
-
-            <input type="hidden" asp-for="ReturnUrl" />
-
-            <div class="field">
-                <label asp-for="UserNameOrEmail" class="field-label required"></label>
-                <input asp-for="UserNameOrEmail" class="input" autocomplete="username" autofocus maxlength="150" />
-                <span asp-validation-for="UserNameOrEmail"></span>
-            </div>
-
-            <div class="field">
-                <label asp-for="Password" class="field-label required"></label>
-                @* El valor nunca se vuelve a mostrar: value vacío siempre. *@
-                <input asp-for="Password" class="input" type="password" autocomplete="current-password" value="" />
-                <span asp-validation-for="Password"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary auth-submit">Iniciar sesión</button>
-        </form>
-    </section>
+    @* Área visual de marca: composición decorativa (sin datos). Se oculta en pantallas pequeñas. *@
+    <div class="auth-art" aria-hidden="true">
+        <div class="auth-art-inner">
+            <svg class="auth-art-graphic" viewBox="0 0 480 360" focusable="false">
+                <g class="art-grid">
+                    <path d="M0 60H480M0 120H480M0 180H480M0 240H480M0 300H480" />
+                    <path d="M80 0V360M160 0V360M240 0V360M320 0V360M400 0V360" />
+                </g>
+                <g class="art-bars">
+                    <rect x="52" y="236" width="44" height="84" rx="9" style="--i:0" />
+                    <rect x="132" y="204" width="44" height="116" rx="9" style="--i:1" />
+                    <rect x="212" y="176" width="44" height="144" rx="9" style="--i:2" />
+                    <rect x="292" y="132" width="44" height="188" rx="9" style="--i:3" />
+                    <rect x="372" y="84" width="44" height="236" rx="9" style="--i:4" />
+                </g>
+                <path class="art-line" d="M74 196 C 130 186, 160 168, 234 142 S 330 96, 394 54" pathLength="1" />
+                <g class="art-nodes">
+                    <circle cx="74" cy="196" r="5" />
+                    <circle cx="234" cy="142" r="5" />
+                    <circle cx="394" cy="54" r="6" />
+                </g>
+                <g class="art-modules">
+                    <rect x="24" y="24" width="96" height="14" rx="7" />
+                    <rect x="24" y="46" width="60" height="10" rx="5" />
+                </g>
+            </svg>
+            <p class="auth-art-title">Inventario, ventas y demanda en un solo lugar.</p>
+            <p class="auth-art-text">Controla existencias, consulta alertas y apoya tus decisiones de reposición.</p>
+        </div>
+    </div>
 </div>

@@ -1,0 +1,8 @@
+@model (string Message, string Icon)
+@* Estado vacío cuando una búsqueda no encuentra resultados. *@
+<div class="empty" style="border-top: 1px solid var(--border);">
+    <span class="empty-icon"><svg class="icon"><use href="#@Model.Icon" /></svg></span>
+    <h3>@Model.Message</h3>
+    <p>Prueba con otra palabra o con parte del nombre.</p>
+    <a class="btn btn-secondary" href="?">Ver todos</a>
+</div>

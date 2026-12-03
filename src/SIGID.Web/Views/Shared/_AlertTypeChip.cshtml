@@ -1,0 +1,18 @@
+@using SIGID.Application.DTOs.Inventory
+@model InventoryAlertType?
+@* Tipo de alerta: agotado (rojo), existencias bajas (naranja), próximo al mínimo (amarillo). *@
+@switch (Model)
+{
+    case InventoryAlertType.OutOfStock:
+        <span class="chip chip-danger">Agotado</span>
+        break;
+    case InventoryAlertType.LowStock:
+        <span class="chip chip-low">Existencias bajas</span>
+        break;
+    case InventoryAlertType.NearMinimum:
+        <span class="chip chip-near" title="Hasta 3 unidades por encima del mínimo: conviene revisar la reposición">Próximo al mínimo</span>
+        break;
+    default:
+        <span class="chip chip-active">Sin alerta</span>
+        break;
+}

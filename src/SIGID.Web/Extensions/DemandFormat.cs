@@ -109,4 +109,25 @@ public static class DemandFormat
     };
 
     private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Spanish) + text[1..];
+
+    /// <summary>
+    /// Nombre del estado de existencias (corrección 04A).
+    /// </summary>
+    public static string StockStatusName(SIGID.Domain.Enums.StockStatus status) => status switch
+    {
+        SIGID.Domain.Enums.StockStatus.OutOfStock => "Agotado",
+        SIGID.Domain.Enums.StockStatus.Low => "Existencias bajas",
+        SIGID.Domain.Enums.StockStatus.NearMinimum => "Próximo al mínimo",
+        SIGID.Domain.Enums.StockStatus.Normal => "Sin alerta",
+        SIGID.Domain.Enums.StockStatus.PendingConfiguration => "Mínimo pendiente",
+        _ => "Datos inválidos"
+    };
+
+    public static string AlertTypeName(SIGID.Application.DTOs.Inventory.InventoryAlertType? type) => type switch
+    {
+        SIGID.Application.DTOs.Inventory.InventoryAlertType.OutOfStock => "Agotado",
+        SIGID.Application.DTOs.Inventory.InventoryAlertType.LowStock => "Existencias bajas",
+        SIGID.Application.DTOs.Inventory.InventoryAlertType.NearMinimum => "Próximo al mínimo",
+        _ => "Sin alerta"
+    };
 }

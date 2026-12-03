@@ -9,6 +9,9 @@
     --color-primary-light: #E6F2FF;
     --color-green: #34C759;
     --color-purple: #8B5CF6;
+    /* Azul del logo oficial (muestreado del archivo de marca); solo para la superficie de marca del login. */
+    --color-brand: #0361EF;
+    --color-brand-deep: #0354E7;
 
     /* Fondos */
     --background-primary: #FFFFFF;
@@ -27,6 +30,10 @@
     --color-info: #3B82F6;
     --color-warning: #F59E0B;
     --color-danger: #EF4444;
+
+    /* Estados de existencias (corrección 04A): naranja = existencias bajas, amarillo = próximo al mínimo. */
+    --color-stock-low: #F97316;
+    --color-stock-near: #EAB308;
 
     /* Estados */
     --state-active: #22C55E;
@@ -114,14 +121,17 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
     z-index: 40;
 }
 
-.brand { display: flex; align-items: center; gap: 11px; padding: 4px 10px 6px; color: var(--text-primary); }
+/* Logo oficial del menú: versión horizontal; si el espacio real del menú es estrecho, solo el símbolo. */
+.brand { display: flex; align-items: center; min-height: 44px; padding: 4px 10px 6px; color: var(--text-primary); container-type: inline-size; }
 .brand:hover { text-decoration: none; }
-.brand-mark svg { width: 34px; height: 34px; display: block; }
-.brand-mark rect { fill: var(--color-primary); }
-.brand-mark path { fill: none; stroke: var(--background-primary); stroke-width: 2.6; stroke-linecap: round; }
-.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-text strong { font-size: 1.12rem; letter-spacing: -0.01em; }
-.brand-text small { font-size: 0.78rem; color: var(--text-muted); }
+.brand:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 10px; }
+.brand-logo { display: block; height: auto; object-fit: contain; }
+.brand-logo-wide { width: 100%; max-width: 150px; }
+.brand-logo-symbol { display: none; width: 34px; }
+@container (max-width: 132px) {
+    .brand-logo-wide { display: none; }
+    .brand-logo-symbol { display: block; }
+}
 
 .nav { display: flex; flex-direction: column; gap: 18px; }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
@@ -162,6 +172,9 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
     -webkit-backdrop-filter: saturate(180%) blur(18px);
 }
 .topbar-titles { flex: 1; min-width: 0; }
+.topbar-brand { display: none; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; }
+.topbar-brand img { display: block; width: 30px; height: auto; object-fit: contain; }
+.topbar-brand:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .page-title { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.022em; }
 .page-subtitle { margin-top: 2px; color: var(--text-secondary); font-size: 0.95rem; }
 .topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
@@ -506,6 +519,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
     body.sidebar-open .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: rgb(17 24 39 / 0.25); }
     .app-main { margin-left: 0; }
     .icon-button.menu-button { display: inline-flex; }
+    .topbar-brand { display: inline-flex; }
     .topbar { padding: 12px 16px; flex-wrap: wrap; }
     .content { padding: 8px 16px 40px; }
     .page-title { font-size: 1.35rem; }
@@ -544,15 +558,64 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .sidebar-user-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-button { width: 100%; border: 0; background: none; font: inherit; font-weight: 500; font-size: 0.95rem; cursor: pointer; text-align: left; }
 
-/* ---------- Inicio de sesión ---------- */
-.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
-.auth-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 18px; }
-.auth-brand { justify-content: center; }
-.auth-form { display: flex; flex-direction: column; gap: 16px; padding: 28px 26px 26px; }
+/* ---------- Inicio de sesión ----------
+   Dos áreas en escritorio: acceso (logo completo y formulario) y una superficie de marca decorativa.
+   En pantallas pequeñas solo queda el acceso. */
+.auth { min-height: 100vh; background: var(--background-primary); }
+.auth-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(440px, 1fr) minmax(0, 1.08fr); }
+.auth-access { display: flex; align-items: center; justify-content: center; padding: 48px 40px; }
+.auth-card { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 26px; animation: auth-rise 520ms var(--ease) both; }
+.auth-logo { align-self: center; display: block; width: min(250px, 100%); height: auto; object-fit: contain; }
+.auth-panel { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
 .auth-form .notice { margin-bottom: 0; }
-.auth-heading h1 { font-size: 1.35rem; font-weight: 650; }
-.auth-heading p { margin-top: 4px; color: var(--text-secondary); font-size: 0.93rem; }
-.auth-submit { width: 100%; height: 42px; margin-top: 4px; }
+.auth-heading { text-align: center; }
+.auth-heading h1 { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.022em; }
+.auth-heading p { margin-top: 4px; color: var(--text-secondary); font-size: 0.95rem; }
+.auth-form .input { height: 46px; border-radius: 12px; transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease), background-color 160ms var(--ease); }
+.auth-form .input:hover:not(:focus) { border-color: color-mix(in srgb, var(--border-input) 55%, var(--text-muted)); }
+.auth-submit { width: 100%; height: 46px; margin-top: 6px; border-radius: 12px; font-size: 1rem; transition: background-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 120ms var(--ease); }
+.auth-submit:hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--color-primary) 26%, transparent); }
+.auth-submit:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Mientras se envía (marca existente data-submit-once): solo aviso visual, el formulario no cambia. */
+.auth-form[data-submitting="true"] .auth-submit { cursor: progress; opacity: 0.85; }
+.auth-form[data-submitting="true"] .auth-submit::after { content: ""; width: 15px; height: 15px; margin-left: 10px; border: 2px solid color-mix(in srgb, var(--background-primary) 45%, transparent); border-top-color: var(--background-primary); border-radius: 50%; animation: auth-spin 700ms linear infinite; }
+
+.auth-art { position: relative; margin: 16px 16px 16px 0; border-radius: 28px; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 56px; color: var(--background-primary);
+    background: linear-gradient(180deg, var(--color-brand) 0%, var(--color-brand-deep) 100%); }
+.auth-art-inner { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 14px; }
+.auth-art-graphic { width: 100%; height: auto; margin-bottom: 26px; overflow: visible; }
+.art-grid path { fill: none; stroke: rgb(255 255 255 / 0.1); stroke-width: 1; }
+.art-bars rect { fill: rgb(255 255 255 / 0.16); transform-box: fill-box; transform-origin: 50% 100%; animation: art-grow 760ms var(--ease) both; animation-delay: calc(140ms + var(--i) * 70ms); }
+.art-bars rect:last-child { fill: rgb(255 255 255 / 0.9); }
+.art-line { fill: none; stroke: var(--background-primary); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: art-draw 1200ms var(--ease) 380ms both; }
+.art-nodes circle { fill: var(--color-brand); stroke: var(--background-primary); stroke-width: 3; }
+.art-modules rect { fill: rgb(255 255 255 / 0.22); }
+.art-modules rect + rect { fill: rgb(255 255 255 / 0.12); }
+.auth-art-title { font-size: 1.65rem; font-weight: 650; letter-spacing: -0.022em; line-height: 1.2; max-width: 22ch; }
+.auth-art-text { font-size: 1rem; line-height: 1.5; color: rgb(255 255 255 / 0.82); max-width: 40ch; }
+
+@keyframes auth-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes art-grow { from { transform: scaleY(0.15); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes art-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 1023px) {
+    .auth-shell { grid-template-columns: 1fr; }
+    .auth-art { display: none; }
+    .auth-access { min-height: 100vh; padding: 40px 24px; }
+    .auth-card { max-width: 400px; }
+}
+@media (max-width: 480px) {
+    .auth-access { align-items: flex-start; padding: 36px 20px 28px; }
+    .auth-card { gap: 22px; }
+    .auth-logo { width: min(220px, 78%); }
+    .auth-heading h1 { font-size: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .auth-card, .art-bars rect, .art-line { animation: none; }
+    .auth-form[data-submitting="true"] .auth-submit::after { animation-duration: 1.6s; }
+}
 
 /* ---------- Registro de ventas ---------- */
 .sale-add { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 14px; align-items: start; margin-top: 16px; }
@@ -704,3 +767,138 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pager-page { font-size: 0.85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .btn.btn-pager { height: 32px; padding: 0 12px; font-size: 0.86rem; }
 .btn.btn-pager.is-disabled { color: var(--text-subtle); cursor: default; pointer-events: none; }
+
+/* =====================================================================
+   Sprint 5 (EP-06 y EP-07): solo clases nuevas, con los mismos tokens.
+   No cambian las pantallas anteriores.
+   ===================================================================== */
+
+/* ---------- Filtros nuevos ---------- */
+.filters.filters-search { grid-template-columns: minmax(0, 460px) auto; justify-content: start; }
+.filters.filters-alerts { grid-template-columns: 2fr 1.2fr auto auto; }
+.filters.filters-replenishment { grid-template-columns: 2fr 1fr 0.8fr auto; }
+.filters.filters-period { grid-template-columns: repeat(2, minmax(0, 200px)) auto; justify-content: start; padding-top: 4px; }
+.filters.filters-report-movements { grid-template-columns: 1fr 1fr 1.8fr 1.1fr auto; }
+.filters.filters-report-sales { grid-template-columns: 1fr 1fr 1.8fr 1fr auto; }
+.filters-switch { padding-bottom: 6px; }
+
+/* ---------- Indicadores dentro de paneles ---------- */
+.stats.stats-flush { margin-top: 0; }
+.stats.stats-inset { margin: 0; padding: 0 22px 18px; }
+.stats.stats-compact { margin: 14px 0 0; }
+.stats-inset .stat, .stats-compact .stat { background: var(--background-secondary); box-shadow: none; }
+.stat.stat-danger .stat-value { color: color-mix(in srgb, var(--color-danger) 75%, var(--text-primary)); }
+.stat.stat-warning .stat-value { color: color-mix(in srgb, var(--color-warning) 60%, var(--text-primary)); }
+.stat.stat-highlight { border-color: color-mix(in srgb, var(--color-primary) 30%, transparent); }
+.stat.stat-highlight .stat-value { color: var(--color-primary); }
+a.stat.stat-link { color: inherit; text-decoration: none; transition: border-color 160ms var(--ease); }
+a.stat.stat-link:hover { border-color: color-mix(in srgb, var(--color-primary) 35%, transparent); }
+a.stat.stat-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------- Ajustes de composición ---------- */
+.dash-grid + .panel { margin-top: 20px; }
+.dash-grid.dash-grid-flush { margin-top: 0; }
+.list li.list-group-title { padding: 10px 22px 4px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); border-top: 0; }
+.dash-grid.dash-grid-flush + .panel { margin-top: 20px; }
+.stats + .dash-grid + .panel { margin-top: 20px; }
+.dash-grid.dash-grid-flush { margin-top: 0; }
+.list li.list-group-title { padding: 10px 22px 4px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); border-top: 0; }
+.detail-list.detail-list-flush { margin-top: 0; }
+.form-actions.form-actions-inline { justify-content: flex-start; padding: 16px 0 0; background: none; border-top: 0; }
+.notice.notice-flush { margin: 0 0 12px; }
+.panel-header.panel-header-sub { padding-top: 6px; border-top: 1px solid var(--border); margin-top: 4px; }
+.panel-header-sub .panel-title { font-size: 0.98rem; }
+.panel-body.panel-body-chart { padding-top: 10px; }
+.result-bar.result-bar-top { border-top: 0; border-bottom: 1px solid var(--border); }
+.demand-footnote.demand-footnote-inset { margin: 0; padding: 12px 22px 18px; }
+.replenishment-note { margin: 10px 0 0; font-size: 0.9rem; color: var(--text-secondary); }
+.dash-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; font-size: 0.9rem; }
+.chip.chip-flush { margin-left: 0; }
+
+/* ---------- Tablas de reportes y alertas ---------- */
+.table-wrap.table-scroll { max-height: 440px; overflow-y: auto; }
+.table tr.row-inactive td { color: var(--text-muted); }
+.table tr.row-group td { padding-top: 12px; padding-bottom: 6px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); background: var(--background-secondary); }
+
+/* ---------- Pestañas de reportes ---------- */
+.report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+
+@media (max-width: 1100px) {
+    .filters.filters-alerts, .filters.filters-replenishment, .filters.filters-report-movements, .filters.filters-report-sales { grid-template-columns: 1fr 1fr; }
+    .filters.filters-alerts .filters-actions, .filters.filters-replenishment .filters-actions, .filters.filters-report-movements .filters-actions, .filters.filters-report-sales .filters-actions,
+    .filters.filters-search .filters-actions, .filters.filters-period .filters-actions { grid-column: auto; }
+}
+
+@media (max-width: 640px) {
+    .filters.filters-search, .filters.filters-alerts, .filters.filters-replenishment, .filters.filters-period, .filters.filters-report-movements, .filters.filters-report-sales { grid-template-columns: 1fr; }
+    .stats.stats-inset { padding: 0 16px 16px; }
+    .report-tabs .btn { flex: 1; justify-content: center; }
+}
+
+/* =====================================================================
+   Correcciones del Sprint 5: estados de existencias (04A)
+   Rojo agotado · naranja existencias bajas · amarillo próximo al mínimo · verde sin alerta · gris pendiente
+   ===================================================================== */
+.chip-low { background: color-mix(in srgb, var(--color-stock-low) 13%, var(--background-card)); color: color-mix(in srgb, var(--color-stock-low) 62%, var(--text-primary)); }
+.chip-near { background: color-mix(in srgb, var(--color-stock-near) 18%, var(--background-card)); color: color-mix(in srgb, var(--color-stock-near) 45%, var(--text-primary)); }
+.stock.is-low .meter-fill { background: var(--color-stock-low); }
+.stock.is-low .stock-figure strong { color: color-mix(in srgb, var(--color-stock-low) 65%, var(--text-primary)); }
+.stock.is-near .meter-fill { background: var(--color-stock-near); }
+.stock.is-near .stock-figure strong { color: color-mix(in srgb, var(--color-stock-near) 45%, var(--text-primary)); }
+.stock.is-pending .meter-fill { background: var(--text-subtle); }
+.health-bar .seg-low { background: var(--color-stock-low); }
+.health-bar .seg-near { background: var(--color-stock-near); }
+.health-bar .seg-pending { background: var(--text-subtle); }
+.health-legend.health-legend-4 { grid-template-columns: repeat(4, 1fr); }
+.stat.stat-warning .stat-value { color: color-mix(in srgb, var(--color-stock-low) 65%, var(--text-primary)); }
+.stat.stat-near .stat-value { color: color-mix(in srgb, var(--color-stock-near) 45%, var(--text-primary)); }
+@media (max-width: 1100px) { .health-legend.health-legend-4 { grid-template-columns: repeat(2, 1fr); } }
+.health-caption.health-pending { margin-top: 14px; font-size: 0.86rem; }
+
+/* ---------- Correcciones del Sprint 5: introducción del Dashboard (01) ---------- */
+.welcome.welcome-compact { display: block; padding: 22px 26px; margin-bottom: 20px; }
+.welcome.welcome-compact h2 { font-size: 1.45rem; line-height: 1.2; }
+.welcome.welcome-compact p { max-width: 72ch; margin-top: 6px; }
+.welcome.welcome-compact .welcome-actions { margin-top: 16px; }
+.welcome-eyebrow { margin: 0 0 4px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-primary); }
+.welcome.welcome-compact p.welcome-eyebrow { margin-top: 0; }
+@media (max-width: 640px) {
+    .welcome.welcome-compact { padding: 18px; }
+    .welcome.welcome-compact h2 { font-size: 1.2rem; }
+    .welcome.welcome-compact .welcome-actions .btn { flex: 1; justify-content: center; }
+}
+
+/* ---------- Correcciones del Sprint 5: contador de alertas en el menú (03) ---------- */
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 0.72rem; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; color: #FFFFFF; background: color-mix(in srgb, var(--color-danger) 55%, var(--color-stock-low)); }
+
+/* =====================================================================
+   Correcciones del Sprint 5: refinamiento visual (06)
+   Cambios pequeños sobre los mismos tokens; tipografía, tamaños y estructura no cambian.
+   ===================================================================== */
+
+/* Menú lateral: indicador azul discreto en la opción activa y hover sutil. */
+.nav-link { position: relative; }
+.nav-link.is-active::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--color-primary); }
+.nav-link:not(.is-active):hover .icon { color: var(--text-secondary); }
+.nav-link:focus-visible { box-shadow: var(--focus-ring); border-radius: 10px; }
+
+/* Barras de desplazamiento discretas (se mantienen visibles). */
+.sidebar, .table-wrap { scrollbar-width: thin; scrollbar-color: var(--text-subtle) transparent; }
+.sidebar::-webkit-scrollbar, .table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+.sidebar::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb { background: var(--text-subtle); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+.sidebar::-webkit-scrollbar-track, .table-wrap::-webkit-scrollbar-track { background: transparent; }
+
+/* Textos secundarios con un poco más de contraste. */
+.cell-sub, .stat-note, .panel-note { color: color-mix(in srgb, var(--text-secondary) 65%, var(--text-muted)); }
+
+/* Acento de color por significado en indicadores: azul ventas, verde entradas, morado salidas, naranja alertas. */
+.stat[data-accent] .stat-label { display: inline-flex; align-items: center; gap: 7px; }
+.stat[data-accent] .stat-label::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.stat[data-accent="sales"] { --accent: var(--color-primary); }
+.stat[data-accent="entries"] { --accent: var(--color-success); }
+.stat[data-accent="exits"] { --accent: var(--color-purple); }
+.stat[data-accent="alerts"] { --accent: var(--color-stock-low); }
+
+/* Botones e íconos interactivos: respuesta al pasar el cursor, sin animaciones largas. */
+.icon-button { transition: background-color 120ms var(--ease), color 120ms var(--ease); }
+a.stat.stat-link:hover { background: color-mix(in srgb, var(--background-secondary) 60%, var(--background-card)); }

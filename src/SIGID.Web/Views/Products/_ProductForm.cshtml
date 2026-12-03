@@ -78,7 +78,7 @@
 
     <div class="form-section">
         <h2 class="form-section-title">Inventario</h2>
-        <p class="form-section-note">El stock mínimo y máximo son umbrales de referencia. Las existencias cambian solo con entradas y salidas.</p>
+        <p class="form-section-note">El nivel mínimo y el stock máximo son umbrales de referencia, en la unidad de medida del producto. Las existencias cambian solo con entradas y salidas.</p>
         <div class="form-grid">
             <div class="field col-2">
                 <label asp-for="UnitOfMeasure" class="field-label required"></label>
@@ -91,6 +91,10 @@
                 <label asp-for="MinimumStock" class="field-label required"></label>
                 <input asp-for="MinimumStock" class="input" type="number" min="0" step="1" inputmode="numeric" />
                 <span asp-validation-for="MinimumStock"></span>
+                @if (isEdit && !Model.IsMinimumStockConfigured)
+                {
+                    <span class="field-hint">Pendiente de configurar: confirma el valor y guarda.</span>
+                }
             </div>
             <div class="field col-2">
                 <label asp-for="MaximumStock" class="field-label required"></label>
