@@ -146,4 +146,14 @@ public class SupplierService : ISupplierService
         supplier.Address = Clean(dto.Address);
         supplier.IsActive = dto.IsActive;
     }
+
+    public async Task<IReadOnlyList<SupplierDto>> SearchAsync(string? searchTerm, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+            return await GetAllAsync(cancellationToken);
+
+        var suppliers = await _supplierRepository.SearchAsync(searchTerm.Trim(), cancellationToken);
+        var counts = await _supplierRepository.GetProductCountsAsync(cancellationToken);
+        return suppliers.Select(s => MapToDto(s, counts.GetValueOrDefault(s.Id))).ToList();
+    }
 }

@@ -8,19 +8,17 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_IsCalculatedFromStoredData()
     {
-        var db = new InMemoryDatabase();
-        var category = db.AddCategory("Bebidas");
-        var supplier = db.AddSupplier("Proveedor");
+        var ctx = new Sprint5Context();
+        var db = ctx.Db;
+        var category = ctx.Category;
+        var supplier = ctx.Supplier;
         db.AddProduct("A", category, supplier, currentStock: 0, minimumStock: 5);   // sin existencias
         db.AddProduct("B", category, supplier, currentStock: 3, minimumStock: 5);   // stock bajo
         db.AddProduct("C", category, supplier, currentStock: 50, minimumStock: 5);  // normal
         db.AddProduct("D", category, supplier, currentStock: 0, isActive: false);   // inactivo: no cuenta
 
-        var service = new DashboardService(
-            new FakeProductRepository(db),
-            new FakeCategoryRepository(db),
-            new FakeSupplierRepository(db),
-            new FakeInventoryMovementRepository(db));
+        // Sprint 5: el dashboard reutiliza alertas, predicción y recomendaciones.
+        var service = ctx.Dashboard();
 
         var summary = await service.GetSummaryAsync();
 

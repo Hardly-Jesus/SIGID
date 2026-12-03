@@ -1,4 +1,5 @@
 using SIGID.Domain.Enums;
+using SIGID.Domain.Rules;
 
 namespace SIGID.Domain.Entities;
 
@@ -32,9 +33,16 @@ public class Product
     public string UnitOfMeasure { get; set; } = string.Empty;
 
     /// <summary>
-    /// Umbral de referencia: por debajo o igual a este valor el stock se considera bajo.
+    /// Nivel mínimo de existencias (HU-22), en la misma unidad de medida del producto.
+    /// Con existencias mayores que cero y menores o iguales a este valor, el stock es bajo.
     /// </summary>
     public int MinimumStock { get; set; }
+
+    /// <summary>
+    /// true cuando el administrador estableció el nivel mínimo expresamente.
+    /// En false, un mínimo de 0 significa "pendiente de configurar" y no genera alertas de stock bajo.
+    /// </summary>
+    public bool IsMinimumStockConfigured { get; set; }
 
     /// <summary>
     /// Umbral de referencia del stock máximo recomendado.
@@ -54,13 +62,14 @@ public class Product
     /// <summary>
     /// Sin existencias: 0 unidades. Bajo: quedan unidades, pero en el mínimo o por debajo.
     /// </summary>
-    public StockStatus GetStockStatus() => GetStockStatus(CurrentStock, MinimumStock);
+    /// <summary>
+    /// Estado de las existencias con la regla única de SIGID (StockRules).
+    /// </summary>
+    public StockStatus GetStockStatus() => StockRules.Classify(CurrentStock, MinimumStock, IsMinimumStockConfigured);
 
+    /// <summary>
+    /// Estado de unas existencias frente a un mínimo configurado.
+    /// </summary>
     public static StockStatus GetStockStatus(int currentStock, int minimumStock)
-    {
-        if (currentStock <= 0)
-            return StockStatus.OutOfStock;
-
-        return currentStock <= minimumStock ? StockStatus.Low : StockStatus.Normal;
-    }
+        => StockRules.Classify(currentStock, minimumStock, isMinimumConfigured: true);
 }

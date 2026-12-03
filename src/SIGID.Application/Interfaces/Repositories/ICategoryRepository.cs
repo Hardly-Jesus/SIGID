@@ -27,4 +27,9 @@ public interface ICategoryRepository
     /// Cantidad de productos por categoría (clave: Id de la categoría).
     /// </summary>
     Task<Dictionary<int, int>> GetProductCountsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Categorías cuyo nombre o descripción contiene el término (sin distinguir mayúsculas en SQL Server).
+    /// </summary>
+    Task<IReadOnlyList<Category>> SearchAsync(string searchTerm, CancellationToken cancellationToken = default);
 }

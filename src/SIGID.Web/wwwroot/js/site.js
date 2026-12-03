@@ -105,3 +105,45 @@ document.querySelectorAll("[data-training-period]").forEach(function (select) {
     if (!range) return;
     select.addEventListener("change", function () { range.hidden = select.value !== "6"; });
 });
+
+// Corrección 02: al aplicar un filtro (formularios o enlaces con data-keep-scroll) la página vuelve
+// a la misma posición en lugar de saltar al inicio. Se guarda solo para la siguiente carga de la misma página.
+(function () {
+    var KEY = "sigid.keepScroll";
+    var sidebar = document.getElementById("sidebar");
+
+    function remember() {
+        try {
+            sessionStorage.setItem(KEY, JSON.stringify({
+                path: location.pathname,
+                y: window.scrollY,
+                menu: sidebar ? sidebar.scrollTop : 0,
+                time: Date.now()
+            }));
+        } catch (e) { /* sin almacenamiento: la página se carga normalmente */ }
+    }
+
+    document.querySelectorAll("form[data-keep-scroll]").forEach(function (form) {
+        form.addEventListener("submit", remember);
+    });
+    document.querySelectorAll("a[data-keep-scroll]").forEach(function (link) {
+        link.addEventListener("click", remember);
+    });
+
+    var saved = null;
+    try {
+        saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+        sessionStorage.removeItem(KEY);
+    } catch (e) { saved = null; }
+
+    // Solo si se filtró en esta misma página hace poco; una visita independiente empieza arriba.
+    if (!saved || saved.path !== location.pathname || Date.now() - saved.time > 60000) return;
+
+    function restore() {
+        var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo(0, Math.min(saved.y, max));   // si la página es más corta, la posición más cercana
+        if (sidebar) sidebar.scrollTop = saved.menu;
+    }
+    restore();
+    window.addEventListener("load", restore, { once: true });
+})();

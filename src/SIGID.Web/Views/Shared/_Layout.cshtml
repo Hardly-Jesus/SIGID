@@ -29,23 +29,18 @@
 
     <div class="app">
         <aside class="sidebar" id="sidebar" aria-label="Navegación principal">
-            <a class="brand" asp-controller="Home" asp-action="Index">
-                <span class="brand-mark" aria-hidden="true">
-                    <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" /><path d="M9 21.5h14M9 16h10M9 10.5h6" /></svg>
-                </span>
-                <span class="brand-text">
-                    <strong>SIGID</strong>
-                    <small>Inventarios y demanda</small>
-                </span>
+            @* Logo oficial: horizontal cuando hay ancho; solo el símbolo si el espacio del menú es estrecho. *@
+            <a class="brand" asp-controller="Dashboard" asp-action="Index" aria-label="SIGID, ir al dashboard">
+                <img class="brand-logo brand-logo-wide" src="~/img/brand/sigid-logo-intermedio.png" asp-append-version="true"
+                     width="400" height="127" alt="" />
+                <img class="brand-logo brand-logo-symbol" src="~/img/brand/sigid-simbolo.png" asp-append-version="true"
+                     width="120" height="106" alt="" />
             </a>
 
             @if (isAuthenticated)
             {
             <nav class="nav">
                 <div class="nav-group">
-                    <a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">
-                        <svg class="icon"><use href="#i-home" /></svg> Inicio
-                    </a>
                     <a class="nav-link @Active("Dashboard")" asp-controller="Dashboard" asp-action="Index">
                         <svg class="icon"><use href="#i-dashboard" /></svg> Dashboard
                     </a>
@@ -72,18 +67,12 @@
                     <a class="nav-link @Active("Inventory", "Exits", "CreateExit")" asp-controller="Inventory" asp-action="Exits">
                         <svg class="icon"><use href="#i-exit" /></svg> Salidas
                     </a>
-                    <a class="nav-link @Active("Inventory", "History")" asp-controller="Inventory" asp-action="History">
-                        <svg class="icon"><use href="#i-history" /></svg> Historial
-                    </a>
                 </div>
 
                 <div class="nav-group">
                     <p class="nav-title">Ventas</p>
                     <a class="nav-link @Active("Sales", "Create")" asp-controller="Sales" asp-action="Create">
                         <svg class="icon"><use href="#i-cart" /></svg> Registrar venta
-                    </a>
-                    <a class="nav-link @Active("Sales", "Index", "Details")" asp-controller="Sales" asp-action="Index">
-                        <svg class="icon"><use href="#i-receipt" /></svg> Historial de ventas
                     </a>
                 </div>
 
@@ -107,11 +96,19 @@
                     }
                 </div>
 
-                @* Módulos de próximos sprints: se muestran como no disponibles, sin enlace. *@
+                @* Sprint 5: alertas y reposición (EP-06) y reportes (EP-07). *@
                 <div class="nav-group">
-                    <p class="nav-title">Próximos sprints</p>
-                    <span class="nav-link is-disabled" aria-disabled="true"><svg class="icon"><use href="#i-bell" /></svg> Alertas</span>
-                    <span class="nav-link is-disabled" aria-disabled="true"><svg class="icon"><use href="#i-report" /></svg> Reportes</span>
+                    <p class="nav-title">Reposición y reportes</p>
+                    <a class="nav-link @Active("InventoryAlerts")" asp-controller="InventoryAlerts" asp-action="Index">
+                        <svg class="icon"><use href="#i-bell" /></svg> Alertas
+                        @await Component.InvokeAsync("AlertBadge")
+                    </a>
+                    <a class="nav-link @Active("Replenishment")" asp-controller="Replenishment" asp-action="Index">
+                        <svg class="icon"><use href="#i-restock" /></svg> Reposición
+                    </a>
+                    <a class="nav-link @Active("Reports")@Active("Sales", "Details")" asp-controller="Reports" asp-action="Index">
+                        <svg class="icon"><use href="#i-report" /></svg> Reportes
+                    </a>
                 </div>
             </nav>
 
@@ -137,6 +134,10 @@
                 <button type="button" class="icon-button menu-button" data-sidebar-open aria-controls="sidebar" aria-label="Abrir menú">
                     <svg class="icon"><use href="#i-menu" /></svg>
                 </button>
+                @* Encabezado móvil (menú oculto): símbolo oficial aislado. *@
+                <a class="topbar-brand" asp-controller="Dashboard" asp-action="Index" aria-label="SIGID, ir al dashboard">
+                    <img src="~/img/brand/sigid-simbolo.png" asp-append-version="true" width="120" height="106" alt="" />
+                </a>
                 <div class="topbar-titles">
                     <h1 class="page-title">@ViewData["Title"]</h1>
                     @if (ViewData["Subtitle"] is string subtitle)

@@ -8,7 +8,7 @@ public class ProductStockStatusTests
     [Fact]
     public void ZeroStock_IsOutOfStock()
     {
-        var product = new Product { CurrentStock = 0, MinimumStock = 5 };
+        var product = new Product { CurrentStock = 0, MinimumStock = 5, IsMinimumStockConfigured = true };
         Assert.Equal(StockStatus.OutOfStock, product.GetStockStatus());
     }
 
@@ -19,10 +19,21 @@ public class ProductStockStatusTests
         Assert.Equal(StockStatus.Low, Product.GetStockStatus(1, 5));
     }
 
-    [Fact]
-    public void StockAboveMinimum_IsNormal()
+    // Corrección 04A: hasta 3 unidades por encima del mínimo el producto está "próximo al mínimo".
+    [Theory]
+    [InlineData(6, StockStatus.NearMinimum)]
+    [InlineData(8, StockStatus.NearMinimum)]
+    [InlineData(9, StockStatus.Normal)]
+    public void StockAboveMinimum_IsNearMinimumThenNormal(int stock, StockStatus expected)
     {
-        Assert.Equal(StockStatus.Normal, Product.GetStockStatus(6, 5));
+        Assert.Equal(expected, Product.GetStockStatus(stock, 5));
+    }
+
+    [Fact]
+    public void PendingMinimum_IsNeutral_UnlessOutOfStock()
+    {
+        Assert.Equal(StockStatus.PendingConfiguration, new Product { CurrentStock = 4, IsMinimumStockConfigured = false }.GetStockStatus());
+        Assert.Equal(StockStatus.OutOfStock, new Product { CurrentStock = 0, IsMinimumStockConfigured = false }.GetStockStatus());
     }
 
     [Fact]

@@ -41,6 +41,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.MinimumStock)
             .IsRequired();
 
+        builder.Property(p => p.IsMinimumStockConfigured)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         builder.Property(p => p.MaximumStock)
             .IsRequired();
 

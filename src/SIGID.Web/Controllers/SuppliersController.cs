@@ -20,10 +20,13 @@ public class SuppliersController : Controller
         _supplierService = supplierService;
     }
 
-    // GET: /Suppliers
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    // GET: /Suppliers?q=texto
+    public async Task<IActionResult> Index(string? q, CancellationToken cancellationToken)
     {
-        var items = await _supplierService.GetAllAsync(cancellationToken);
+        // La búsqueda se hace en la base de datos; sin texto se muestran todos.
+        var search = q?.Trim();
+        var items = await _supplierService.SearchAsync(search, cancellationToken);
+        ViewData["SearchTerm"] = search;
         return View(items.Select(SupplierViewModel.FromDto).ToList());
     }
 

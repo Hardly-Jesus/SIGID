@@ -20,10 +20,13 @@ public class CategoriesController : Controller
         _categoryService = categoryService;
     }
 
-    // GET: /Categories
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    // GET: /Categories?q=texto
+    public async Task<IActionResult> Index(string? q, CancellationToken cancellationToken)
     {
-        var items = await _categoryService.GetAllAsync(cancellationToken);
+        // La búsqueda se hace en la base de datos; sin texto se muestran todos.
+        var search = q?.Trim();
+        var items = await _categoryService.SearchAsync(search, cancellationToken);
+        ViewData["SearchTerm"] = search;
         return View(items.Select(CategoryViewModel.FromDto).ToList());
     }
 

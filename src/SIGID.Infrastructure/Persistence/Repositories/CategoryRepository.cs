@@ -75,4 +75,15 @@ public class CategoryRepository : ICategoryRepository
             .Select(g => new { CategoryId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.CategoryId, x => x.Count, cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Category>> SearchAsync(string searchTerm, CancellationToken cancellationToken = default)
+    {
+        var pattern = SearchPattern.Contains(searchTerm);
+        return await _context.Categories
+            .AsNoTracking()
+            .Where(c => EF.Functions.Like(c.Name, pattern, SearchPattern.Escape)
+                     || (c.Description != null && EF.Functions.Like(c.Description, pattern, SearchPattern.Escape)))
+            .OrderBy(c => c.Name)
+            .ToListAsync(cancellationToken);
+    }
 }

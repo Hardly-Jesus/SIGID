@@ -1,10 +1,21 @@
-@model DashboardSummaryDto
+@using SIGID.Application.DTOs.Demand
+@using SIGID.Application.DTOs.Inventory
+@using SIGID.Application.DTOs.Replenishment
+@model DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
     ViewData["Subtitle"] = "Estado actual del catálogo y del inventario";
+    var vm = Model;
+    var f = vm.Filter;
+    var p5 = vm.Predictive;
+    var chart = p5.ForecastChart;
 
-    var active = Model.ActiveProducts;
-    var ok = active - Model.LowStockProducts - Model.OutOfStockProducts;
+    var Summary = vm.Summary;
+    var active = Summary.ActiveProducts;
+    var inventory = Summary.InventoryIndicators;
+    var ok = inventory.NoAlertProducts;
+    var near = inventory.NearMinimumProducts;
+    var pending = inventory.PendingConfigurationProducts;
     double Pct(int value) => active == 0 ? 0 : value * 100.0 / active;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
@@ -14,12 +25,25 @@
     <a class="btn btn-primary" asp-controller="Inventory" asp-action="CreateEntry"><svg class="icon"><use href="#i-entry" /></svg> Entrada</a>
 }
 
+@* Corrección 01: introducción compacta de SIGID antes de los indicadores (antes estaba en Inicio). *@
+<section class="panel welcome welcome-compact" aria-labelledby="welcome-title">
+    <div>
+        <p class="welcome-eyebrow">Bienvenido a SIGID</p>
+        <h2 id="welcome-title">Sistema Inteligente de Gestión de Inventarios y Demanda</h2>
+        <p>Gestiona tus existencias, analiza el comportamiento de tus ventas, anticipa la demanda y toma mejores decisiones de reposición desde un solo lugar.</p>
+        <div class="welcome-actions">
+            <a class="btn btn-primary" asp-controller="Products" asp-action="Index"><svg class="icon"><use href="#i-box" /></svg> Ver productos</a>
+            <a class="btn btn-secondary" asp-controller="DemandForecast" asp-action="Index"><svg class="icon"><use href="#i-trend" /></svg> Consultar predicciones</a>
+        </div>
+    </div>
+</section>
+
 <div class="overview">
     <section class="panel health" aria-labelledby="health-title">
         <div class="health-head">
             <div>
                 <h2 id="health-title" class="panel-title">Existencias de productos activos</h2>
-                <p class="health-caption">@Model.TotalUnitsInStock.ToString("N0") unidades disponibles en total</p>
+                <p class="health-caption">@(Summary.InventoryIndicators.HasSingleUnit || Summary.InventoryIndicators.AvailableStockSummary.Count == 0 ? $"{QuantityFormat.Count(Summary.TotalUnitsInStock)} unidades disponibles en total" : $"{QuantityFormat.Units(Summary.InventoryIndicators.AvailableStockSummary)} disponibles")</p>
             </div>
             <div class="text-end">
                 <div class="health-total">@active</div>
@@ -34,46 +58,56 @@
         }
         else
         {
-            <div class="health-bar" role="img" aria-label="@ok con existencias normales, @Model.LowStockProducts con stock bajo y @Model.OutOfStockProducts sin existencias">
+            <div class="health-bar" role="img" aria-label="@ok sin alerta, @near próximos al mínimo, @Summary.LowStockProducts con existencias bajas, @Summary.OutOfStockProducts agotados@(pending > 0 ? $" y {pending} con mínimo pendiente" : "")">
                 @if (ok > 0) { <span class="seg-ok" style="width:@Pct(ok).ToString("0.##", inv)%"></span> }
-                @if (Model.LowStockProducts > 0) { <span class="seg-low" style="width:@Pct(Model.LowStockProducts).ToString("0.##", inv)%"></span> }
-                @if (Model.OutOfStockProducts > 0) { <span class="seg-out" style="width:@Pct(Model.OutOfStockProducts).ToString("0.##", inv)%"></span> }
+                @if (near > 0) { <span class="seg-near" style="width:@Pct(near).ToString("0.##", inv)%"></span> }
+                @if (Summary.LowStockProducts > 0) { <span class="seg-low" style="width:@Pct(Summary.LowStockProducts).ToString("0.##", inv)%"></span> }
+                @if (Summary.OutOfStockProducts > 0) { <span class="seg-out" style="width:@Pct(Summary.OutOfStockProducts).ToString("0.##", inv)%"></span> }
+                @if (pending > 0) { <span class="seg-pending" style="width:@Pct(pending).ToString("0.##", inv)%"></span> }
             </div>
         }
 
-        <div class="health-legend">
+        <div class="health-legend health-legend-4">
             <div class="legend-item" style="--dot: var(--color-success)">
-                <span class="legend-label">Disponibles</span>
+                <span class="legend-label">Sin alerta</span>
                 <strong>@ok</strong>
             </div>
-            <div class="legend-item" style="--dot: var(--color-warning)">
-                <span class="legend-label">Stock bajo</span>
-                <strong>@Model.LowStockProducts</strong>
+            <div class="legend-item" style="--dot: var(--color-stock-near)">
+                <span class="legend-label">Próximos al mínimo</span>
+                <strong>@near</strong>
+            </div>
+            <div class="legend-item" style="--dot: var(--color-stock-low)">
+                <span class="legend-label">Existencias bajas</span>
+                <strong>@Summary.LowStockProducts</strong>
             </div>
             <div class="legend-item" style="--dot: var(--color-danger)">
-                <span class="legend-label">Sin existencias</span>
-                <strong>@Model.OutOfStockProducts</strong>
+                <span class="legend-label">Agotados</span>
+                <strong>@Summary.OutOfStockProducts</strong>
             </div>
         </div>
+        @if (pending > 0)
+        {
+            <p class="health-caption health-pending"><a asp-controller="InventoryAlerts" asp-action="Index">@pending @(pending == 1 ? "producto activo tiene" : "productos activos tienen") el nivel mínimo pendiente de configurar</a> y no se clasifica@(pending == 1 ? "" : "n").</p>
+        }
     </section>
 
     <section class="panel catalog-links" aria-label="Catálogo">
         <a class="catalog-link" asp-controller="Products" asp-action="Index">
             <span class="link-icon"><svg class="icon"><use href="#i-box" /></svg></span>
-            <span class="link-text">Productos<span class="cell-sub">@(Model.TotalProducts - Model.ActiveProducts) inactivos</span></span>
-            <span class="link-value">@Model.TotalProducts</span>
+            <span class="link-text">Productos<span class="cell-sub">@(Summary.TotalProducts - Summary.ActiveProducts) inactivos</span></span>
+            <span class="link-value">@Summary.TotalProducts</span>
             <svg class="icon chevron"><use href="#i-chevron" /></svg>
         </a>
         <a class="catalog-link" asp-controller="Categories" asp-action="Index">
             <span class="link-icon"><svg class="icon"><use href="#i-tag" /></svg></span>
             <span class="link-text">Categorías</span>
-            <span class="link-value">@Model.TotalCategories</span>
+            <span class="link-value">@Summary.TotalCategories</span>
             <svg class="icon chevron"><use href="#i-chevron" /></svg>
         </a>
         <a class="catalog-link" asp-controller="Suppliers" asp-action="Index">
             <span class="link-icon"><svg class="icon"><use href="#i-truck" /></svg></span>
             <span class="link-text">Proveedores</span>
-            <span class="link-value">@Model.TotalSuppliers</span>
+            <span class="link-value">@Summary.TotalSuppliers</span>
             <svg class="icon chevron"><use href="#i-chevron" /></svg>
         </a>
     </section>
@@ -83,24 +117,24 @@
     <section class="panel">
         <div class="panel-header">
             <h2 class="panel-title">Requieren reposición</h2>
-            <a class="panel-note" asp-controller="Products" asp-action="Index">Ver productos</a>
+            <a class="panel-note" asp-controller="InventoryAlerts" asp-action="Index">Ver alertas</a>
         </div>
-        @if (Model.ProductsNeedingAttention.Count == 0)
+        @if (Summary.ProductsNeedingAttention.Count == 0)
         {
-            <div class="panel-body"><p class="secondary">@(active == 0 ? "Aún no hay productos activos." : "Ningún producto activo está por debajo de su stock mínimo.")</p></div>
+            <div class="panel-body"><p class="secondary">@(Summary.AlertsErrorMessage ?? (active == 0 ? "Aún no hay productos activos." : "No hay productos agotados, con existencias bajas ni próximos al mínimo en este momento."))</p></div>
         }
         else
         {
             <ul class="list">
-                @foreach (var p in Model.ProductsNeedingAttention)
+                @foreach (var p in Summary.ProductsNeedingAttention)
                 {
-                    var vm = ProductViewModel.FromDto(p);
+                    var pvm = ProductViewModel.FromDto(p);
                     <li>
                         <div class="list-main">
                             <span class="cell-main">@p.Name</span>
-                            <span class="cell-sub">Mínimo: @p.MinimumStock @p.UnitOfMeasure</span>
+                            <span class="cell-sub">@DemandFormat.StockStatusName(p.StockStatus) · Mínimo: @p.MinimumStock @p.UnitOfMeasure</span>
                         </div>
-                        <partial name="_StockMeter" model="vm" />
+                        <partial name="_StockMeter" model="pvm" />
                         <a class="icon-button" asp-controller="Inventory" asp-action="CreateEntry" asp-route-productId="@p.Id" title="Registrar entrada" aria-label="Registrar entrada de @p.Name">
                             <svg class="icon"><use href="#i-entry" /></svg>
                         </a>
@@ -113,16 +147,16 @@
     <section class="panel">
         <div class="panel-header">
             <h2 class="panel-title">Movimientos recientes</h2>
-            <a class="panel-note" asp-controller="Inventory" asp-action="History">Ver historial</a>
+            <a class="panel-note" asp-controller="Reports" asp-action="Index" asp-route-type="Movements">Ver historial</a>
         </div>
-        @if (Model.RecentMovements.Count == 0)
+        @if (Summary.RecentMovements.Count == 0)
         {
             <div class="panel-body"><p class="secondary">Todavía no se han registrado entradas ni salidas.</p></div>
         }
         else
         {
             <ul class="list">
-                @foreach (var m in Model.RecentMovements)
+                @foreach (var m in Summary.RecentMovements)
                 {
                     var isEntry = m.MovementType == MovementType.Entry;
                     <li>
@@ -140,3 +174,298 @@
         }
     </section>
 </div>
+
+@* ===================== Sprint 5 · HU-25: ventas y movimientos del período ===================== *@
+<section class="panel" aria-labelledby="period-title">
+    <div class="panel-header">
+        <div>
+            <h2 id="period-title" class="panel-title">Ventas y movimientos del período</h2>
+            <p class="panel-note">
+                @if (Summary.PeriodErrorMessage is null)
+                {
+                    <span>Del @Summary.StartDate.ToString("dd/MM/yyyy") al @Summary.EndDate.ToString("dd/MM/yyyy")@(Summary.IsDefaultPeriod ? " · últimos 30 días (período inicial)" : "") · solo ventas reales registradas</span>
+                }
+            </p>
+        </div>
+        <a class="panel-note" asp-controller="Reports" asp-action="Index" asp-route-startDate="@Summary.StartDate.ToString("yyyy-MM-dd")" asp-route-endDate="@Summary.EndDate.ToString("yyyy-MM-dd")">Ver reportes</a>
+    </div>
+
+    <form method="get" asp-action="Index" class="filters filters-period" aria-label="Período de los indicadores" data-keep-scroll>
+        <div class="field">
+            <label class="field-label" for="startDate">Desde</label>
+            <input class="input" type="date" id="startDate" name="startDate" value="@(f.StartDate?.ToString("yyyy-MM-dd") ?? Summary.StartDate.ToString("yyyy-MM-dd"))" />
+        </div>
+        <div class="field">
+            <label class="field-label" for="endDate">Hasta</label>
+            <input class="input" type="date" id="endDate" name="endDate" value="@(f.EndDate?.ToString("yyyy-MM-dd") ?? Summary.EndDate.ToString("yyyy-MM-dd"))" />
+        </div>
+        @if (f.ProductId.HasValue) { <input type="hidden" name="productId" value="@f.ProductId" /> }
+        <input type="hidden" name="dataSource" value="@((int)f.DataSource)" />
+        <input type="hidden" name="historicalPeriod" value="@((int)f.HistoricalPeriod)" />
+        <input type="hidden" name="forecastHorizon" value="@f.ForecastHorizon" />
+        <div class="filters-actions">
+            <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-filter" /></svg> Actualizar</button>
+            @if (!Summary.IsDefaultPeriod)
+            {
+                <a class="btn btn-quiet" asp-action="Index" asp-route-productId="@f.ProductId" asp-route-dataSource="@((int)f.DataSource)" asp-route-historicalPeriod="@((int)f.HistoricalPeriod)" asp-route-forecastHorizon="@f.ForecastHorizon" data-keep-scroll>Últimos 30 días</a>
+            }
+        </div>
+    </form>
+
+    @if (Summary.PeriodErrorMessage is not null || Summary.PeriodQueryErrorMessage is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert">
+            <svg class="icon"><use href="#i-alert" /></svg><span>@(Summary.PeriodErrorMessage ?? Summary.PeriodQueryErrorMessage)</span>
+        </div>
+    }
+    else
+    {
+        var sales = Summary.SalesIndicators;
+        var moves = Summary.MovementIndicators;
+        <div class="stats stats-inset">
+            <a class="stat stat-link" data-accent="sales" asp-controller="Reports" asp-action="Index" asp-route-type="Sales" asp-route-startDate="@Summary.StartDate.ToString("yyyy-MM-dd")" asp-route-endDate="@Summary.EndDate.ToString("yyyy-MM-dd")">
+                <span class="stat-label">Ventas registradas</span>
+                <span class="stat-value">@QuantityFormat.Count(sales.TotalSales)</span>
+                <span class="stat-note">Cada venta se cuenta una vez</span>
+            </a>
+            <div class="stat" data-accent="sales">
+                <span class="stat-label">Unidades vendidas</span>
+                <span class="stat-value stat-value-sm">@QuantityFormat.Units(sales.UnitsSold)</span>
+                <span class="stat-note">Por unidad de medida · SIGID no registra precios ni importes</span>
+            </div>
+            <a class="stat stat-link" data-accent="entries" asp-controller="Reports" asp-action="Index" asp-route-type="Movements" asp-route-movementType="Entry" asp-route-startDate="@Summary.StartDate.ToString("yyyy-MM-dd")" asp-route-endDate="@Summary.EndDate.ToString("yyyy-MM-dd")">
+                <span class="stat-label">Entradas de inventario</span>
+                <span class="stat-value">@QuantityFormat.Count(moves.TotalEntries)</span>
+                <span class="stat-note">Movimientos registrados</span>
+            </a>
+            <a class="stat stat-link" data-accent="exits" asp-controller="Reports" asp-action="Index" asp-route-type="Movements" asp-route-movementType="Exit" asp-route-startDate="@Summary.StartDate.ToString("yyyy-MM-dd")" asp-route-endDate="@Summary.EndDate.ToString("yyyy-MM-dd")">
+                <span class="stat-label">Salidas de inventario</span>
+                <span class="stat-value">@QuantityFormat.Count(moves.TotalExits)</span>
+                <span class="stat-note">@QuantityFormat.Count(moves.ExitsFromSales) generadas por ventas</span>
+            </a>
+        </div>
+
+        <div class="panel-header panel-header-sub">
+            <h3 class="panel-title">Productos más vendidos</h3>
+            <span class="panel-note">Se comparan solo productos con la misma unidad de medida</span>
+        </div>
+        @if (sales.TopSellingProducts.Count == 0)
+        {
+            <div class="panel-body"><p class="secondary">No hay ventas registradas en este período.</p></div>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var group in sales.TopSellingProducts.Take(3))
+                {
+                    <li class="list-group-title">En @group.UnitOfMeasure</li>
+                    @foreach (var (top, i) in group.Products.Select((x, i) => (x, i)))
+                    {
+                        <li>
+                            <span class="count-pill">@(i + 1)</span>
+                            <div class="list-main">
+                                <span class="cell-main">@top.ProductName</span>
+                                <span class="cell-sub">@top.SKU · en @QuantityFormat.Count(top.SalesCount) @(top.SalesCount == 1 ? "venta" : "ventas")@(top.IsActive ? "" : " · inactivo")</span>
+                            </div>
+                            <span class="qty">@QuantityFormat.Count(top.Quantity) <span class="muted">@top.UnitOfMeasure</span></span>
+                        </li>
+                    }
+                }
+            </ul>
+        }
+    }
+    <p class="demand-footnote demand-footnote-inset">Datos consultados el @Summary.CalculatedAt.ToString("dd/MM/yyyy HH:mm"). Los totales de productos y existencias son actuales; las ventas y movimientos dependen del período.</p>
+</section>
+
+@* ===================== Sprint 5 · HU-27: demanda prevista ===================== *@
+<section class="panel" aria-labelledby="forecast-title">
+    <div class="panel-header">
+        <div>
+            <h2 id="forecast-title" class="panel-title">Demanda prevista</h2>
+            <p class="panel-note">Ventas registradas y demanda estimada por el modelo SSA (estimaciones, no ventas confirmadas)</p>
+        </div>
+        @if (f.ProductId.HasValue)
+        {
+            <a class="panel-note" asp-controller="DemandForecast" asp-action="Index" asp-route-productId="@f.ProductId" asp-route-dataSource="@((int)f.DataSource)" asp-route-trainingPeriod="@((int)f.HistoricalPeriod)" asp-route-forecastHorizon="@f.ForecastHorizon">Ver predicción detallada</a>
+        }
+    </div>
+
+    <form method="get" asp-action="Index" class="filters filters-forecast" role="search" aria-label="Producto del gráfico de demanda" data-keep-scroll>
+        <partial name="_DemandProductSelect" model="(vm.Products, f.ProductId)" />
+        <partial name="_DataSourceSelect" model="f.DataSource" />
+        <div class="field">
+            <label class="field-label" for="historicalPeriod">Historial</label>
+            <select class="select" id="historicalPeriod" name="historicalPeriod">
+                @foreach (var period in DashboardViewModel.HistoricalPeriods)
+                {
+                    <option value="@((int)period)" selected="@(period == f.HistoricalPeriod)">@DemandFormat.TrainingPeriodName(period)</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label class="field-label" for="dashForecastHorizon">Horizonte (días)</label>
+            <input class="input num" type="number" id="dashForecastHorizon" name="forecastHorizon" value="@f.ForecastHorizon" min="@vm.MinHorizon" max="@vm.MaxHorizon" step="1" inputmode="numeric" />
+        </div>
+        @if (f.StartDate.HasValue) { <input type="hidden" name="startDate" value="@f.StartDate.Value.ToString("yyyy-MM-dd")" /> }
+        @if (f.EndDate.HasValue) { <input type="hidden" name="endDate" value="@f.EndDate.Value.ToString("yyyy-MM-dd")" /> }
+        <div class="filters-actions">
+            <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-trend" /></svg> Ver demanda</button>
+        </div>
+    </form>
+
+    @if (!p5.IsSuccessful && p5.ErrorMessage is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@p5.ErrorMessage</span></div>
+    }
+    else if (p5.ForecastFilterError is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@p5.ForecastFilterError</span></div>
+    }
+    else if (chart is null)
+    {
+        <div class="empty" style="border-top: 1px solid var(--border);">
+            <span class="empty-icon"><svg class="icon"><use href="#i-trend" /></svg></span>
+            <h3>Elige un producto para ver su demanda prevista</h3>
+            <p>Verás sus ventas diarias recientes y, si el historial alcanza, la demanda estimada para el horizonte elegido.</p>
+        </div>
+    }
+    else
+    {
+        var unit = chart.UnitOfMeasure;
+        <div class="panel-body">
+            <partial name="_DataSourceNotice" model="chart.DataSource" />
+
+            @if (!chart.ForecastAvailable)
+            {
+                <div class="notice @(chart.IsTechnicalError ? "notice-error" : "notice-warning") notice-flush" role="status">
+                    <svg class="icon"><use href="#i-alert" /></svg>
+                    <span>
+                        @(chart.WarningMessage ?? "No pudimos calcular la demanda estimada.")
+                        @if (chart.AvailabilityStatus is { } st && !chart.IsTechnicalError) { <span class="sale-alert-line">Estado del historial: <strong>@DemandFormat.Status(st)</strong>. No se dibuja una demanda futura.</span> }
+                    </span>
+                </div>
+            }
+            else if (chart.WarningMessage is not null)
+            {
+                <div class="notice notice-info notice-flush" role="status"><svg class="icon"><use href="#i-info" /></svg><span>@chart.WarningMessage</span></div>
+            }
+
+            @if (chart.ForecastAvailable)
+            {
+                <div class="stats stats-compact">
+                    <div class="stat">
+                        <span class="stat-label">Demanda total estimada</span>
+                        <span class="stat-value">@QuantityFormat.EstimateNumber(chart.TotalEstimatedDemand, unit) <small>@unit</small></span>
+                        <span class="stat-note">En @chart.ForecastHorizon días</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Promedio estimado por día</span>
+                        <span class="stat-value">@QuantityFormat.EstimateRate(chart.AverageEstimatedDemand) <small>@unit</small></span>
+                        <span class="stat-note">Estimación, no garantizada</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Período pronosticado</span>
+                        <span class="stat-value stat-value-sm">@DemandFormat.Date(chart.ForecastStartDate) – @DemandFormat.Date(chart.ForecastEndDate)</span>
+                        <span class="stat-note">Empieza mañana: el día de hoy todavía no termina</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Historial utilizado</span>
+                        <span class="stat-value stat-value-sm">@DemandFormat.Date(chart.HistoricalStartDate) – @DemandFormat.Date(chart.HistoricalEndDate)</span>
+                        <span class="stat-note">@DemandFormat.TrainingPeriodName(chart.HistoricalPeriod) · @DemandFormat.Source(chart.DataSource)</span>
+                    </div>
+                </div>
+            }
+            else if (chart.HistoricalStartDate.HasValue)
+            {
+                <p class="replenishment-note">Historial consultado: del @DemandFormat.Date(chart.HistoricalStartDate) al @DemandFormat.Date(chart.HistoricalEndDate) (@DemandFormat.Source(chart.DataSource)).</p>
+            }
+        </div>
+
+        @if (vm.Chart is not null)
+        {
+            <div class="panel-body panel-body-chart">
+                <partial name="_DemandChart" model="vm.Chart" />
+                <p class="demand-footnote">Cantidades diarias en @unit. Se muestran como máximo los últimos 90 días del historial. La línea continua son ventas registradas; la discontinua, la demanda estimada@(chart.IsZeroForecast ? " (estimó 0 todos los días: no significa que el producto no vaya a venderse)" : "").</p>
+            </div>
+        }
+        else
+        {
+            <div class="panel-body"><p class="secondary">No hay ventas registradas en el historial elegido para dibujar el gráfico.</p></div>
+        }
+
+        @if (chart.ForecastAvailable)
+        {
+            <div class="panel-body">
+                @if (chart.Metrics is { } m)
+                {
+                    <dl class="detail-list detail-list-flush">
+                        <dt>Precisión reciente</dt>
+                        <dd>
+                            MAE @DemandFormat.Metric(m.MAE) · RMSE @DemandFormat.Metric(m.RMSE) · WAPE @DemandFormat.Percent(m.WAPE)
+                            @if (chart.BaselineMetrics is { } b) { <span class="muted"> (referencia «último valor»: MAE @DemandFormat.Metric(b.MAE))</span> }
+                            <span class="cell-sub">Errores del modelo al estimar del @DemandFormat.Date(chart.EvaluationStartDate) al @DemandFormat.Date(chart.EvaluationEndDate). Información complementaria: no garantiza la precisión futura.</span>
+                        </dd>
+                    </dl>
+                }
+                <p class="dash-links">
+                    <a asp-controller="SalesAnalysis" asp-action="Index" asp-route-productId="@chart.ProductId" asp-route-dataSource="@((int)chart.DataSource)">Análisis histórico</a>
+                    <a asp-controller="ForecastEvaluation" asp-action="Index" asp-route-productId="@chart.ProductId" asp-route-dataSource="@((int)chart.DataSource)" asp-route-trainingPeriod="@((int)chart.HistoricalPeriod)">Precisión del modelo</a>
+                    <a asp-controller="Replenishment" asp-action="Index" asp-route-productId="@chart.ProductId" asp-route-dataSource="@((int)chart.DataSource)" asp-route-forecastHorizon="@chart.ForecastHorizon">Recomendación de reposición</a>
+                </p>
+            </div>
+        }
+    }
+</section>
+
+@* ===================== Sprint 5 · HU-27: reposición sugerida ===================== *@
+<section class="panel" aria-labelledby="restock-title">
+    <div class="panel-header">
+        <div>
+            <h2 id="restock-title" class="panel-title">Reposición sugerida</h2>
+            <p class="panel-note">Productos prioritarios@(f.ProductId.HasValue ? " y el producto del gráfico" : "") · horizonte de @f.ForecastHorizon días · @DemandFormat.Source(f.DataSource)</p>
+        </div>
+        <a class="panel-note" asp-controller="Replenishment" asp-action="Index" asp-route-dataSource="@((int)f.DataSource)" asp-route-forecastHorizon="@f.ForecastHorizon">Ver recomendaciones</a>
+    </div>
+
+    @if (p5.RecommendationsErrorMessage is not null || p5.AlertsErrorMessage is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@(p5.RecommendationsErrorMessage ?? p5.AlertsErrorMessage)</span></div>
+    }
+    else if (p5.ReplenishmentRecommendations.Count == 0)
+    {
+        <div class="panel-body"><p class="secondary">@(p5.TotalAlerts == 0 ? "No hay productos con alertas, así que no hay recomendaciones prioritarias. Puedes calcular las de todos los productos en Reposición." : "No hay recomendaciones disponibles para mostrar.")</p></div>
+    }
+    else
+    {
+        @if (f.DataSource == SalesDataSource.Synthetic)
+        {
+            <div class="panel-body"><partial name="_DataSourceNotice" model="f.DataSource" /></div>
+        }
+        <ul class="list">
+            @foreach (var x in p5.ReplenishmentRecommendations)
+            {
+                <li>
+                    <div class="list-main">
+                        <span class="cell-main">@x.ProductName</span>
+                        <span class="cell-sub">
+                            @DemandFormat.AlertTypeName(x.AlertType)
+                            · Existencias @QuantityFormat.Quantity(x.CurrentStock, x.UnitOfMeasure) · Mínimo @x.MinimumStock
+                            · Demanda @(x.EstimatedDemand.HasValue ? QuantityFormat.Estimate(x.EstimatedDemand, x.UnitOfMeasure) : "no disponible")
+                        </span>
+                    </div>
+                    <partial name="_RecommendationTypeChip" model="x.RecommendationType" />
+                    <span class="qty @(x.RecommendedQuantity > 0 ? "qty-in" : "")" title="@x.Message">
+                        @(x.RecommendedQuantity.HasValue ? (x.RecommendedQuantity > 0 ? "+" : "") + QuantityFormat.RecommendedNumber(x.RecommendedQuantity) : "—")
+                        <span class="muted">@x.UnitOfMeasure</span>
+                    </span>
+                    <a class="icon-button" asp-controller="Replenishment" asp-action="Index" asp-route-productId="@x.ProductId" asp-route-dataSource="@((int)x.DataSource)" asp-route-forecastHorizon="@x.ForecastHorizon" title="Ver el cálculo" aria-label="Ver el cálculo de @x.ProductName"><svg class="icon"><use href="#i-restock" /></svg></a>
+                </li>
+            }
+        </ul>
+        @if (p5.ProductsNotEvaluated > 0)
+        {
+            <p class="demand-footnote demand-footnote-inset">@p5.ProductsNotEvaluated @(p5.ProductsNotEvaluated == 1 ? "producto prioritario no se pudo evaluar" : "productos prioritarios no se pudieron evaluar"); revisa el detalle en <a asp-controller="Replenishment" asp-action="Index" asp-route-dataSource="@((int)f.DataSource)" asp-route-forecastHorizon="@f.ForecastHorizon">Reposición</a>.</p>
+        }
+        <p class="demand-footnote demand-footnote-inset">Sugerencias de planificación calculadas el @p5.CalculatedAt.ToString("dd/MM/yyyy HH:mm") con las existencias de ese momento. No son órdenes de compra.</p>
+    }
+</section>

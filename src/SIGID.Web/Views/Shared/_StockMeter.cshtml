@@ -8,6 +8,8 @@
     {
         StockStatus.OutOfStock => "is-out",
         StockStatus.Low => "is-low",
+        StockStatus.NearMinimum => "is-near",
+        StockStatus.PendingConfiguration => "is-pending",
         _ => ""
     };
     var inv = System.Globalization.CultureInfo.InvariantCulture;

@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Globalization;
+using SIGID.Application.Services.Inventory;
+using SIGID.Application.Services.Products;
 using SIGID.Application.Exceptions;
 using SIGID.Application.Interfaces.Services;
 using SIGID.Web.Extensions;
@@ -29,11 +32,67 @@ public class ProductsController : Controller
         _supplierService = supplierService;
     }
 
-    // GET: /Products
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    // GET: /Products?q=arroz
+    public async Task<IActionResult> Index(string? q, CancellationToken cancellationToken)
     {
-        var products = await _productService.GetAllAsync(cancellationToken);
+        // La búsqueda se hace en la base de datos (nombre o SKU).
+        var search = q?.Trim();
+        var products = string.IsNullOrEmpty(search)
+            ? await _productService.GetAllAsync(cancellationToken)
+            : await _productService.SearchAsync(search, cancellationToken);
+
+        ViewData["SearchTerm"] = search;
         return View(products.Select(ProductViewModel.FromDto).ToList());
+    }
+
+    // GET: /Products/Details/5 — datos, existencias y nivel mínimo (HU-22)
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    {
+        var model = await LoadDetailsAsync(id, cancellationToken);
+        return model is null ? NotFound() : View(model);
+    }
+
+    // POST: /Products/UpdateMinimumStock/5 — guarda solo el nivel mínimo
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateMinimumStock(int id, string? minimumStock, CancellationToken cancellationToken)
+    {
+        var input = minimumStock?.Trim();
+        decimal? value = null;
+        string? error = null;
+
+        if (!string.IsNullOrEmpty(input))
+        {
+            // Acepta coma o punto como separador decimal, para poder explicar el error de los decimales.
+            if (decimal.TryParse(input.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed))
+                value = parsed;
+            else
+                error = "El nivel mínimo debe ser un número. Escribe cero o una cantidad mayor.";
+        }
+
+        if (error is null)
+        {
+            var result = await _productService.UpdateMinimumStockAsync(id, value, cancellationToken);
+            if (result.IsSuccessful)
+            {
+                TempData["SuccessMessage"] = result.Message;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (result.StockLevel is null)
+                return NotFound();
+
+            error = result.Message;
+        }
+
+        // El valor anterior sigue guardado; se muestra el error y el valor escrito.
+        var model = await LoadDetailsAsync(id, cancellationToken);
+        if (model is null)
+            return NotFound();
+
+        model.MinimumStockInput = input;
+        model.MinimumStockError = error;
+        return View(nameof(Details), model);
     }
 
     // GET: /Products/Create
@@ -49,6 +108,7 @@ public class ProductsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ProductViewModel model, CancellationToken cancellationToken)
     {
+        FixMinimumStockMessage(model);
         if (ModelState.IsValid)
         {
             try
@@ -87,6 +147,7 @@ public class ProductsController : Controller
         if (id != model.Id)
             return BadRequest();
 
+        FixMinimumStockMessage(model);
         if (ModelState.IsValid)
         {
             try
@@ -108,8 +169,43 @@ public class ProductsController : Controller
 
         model.CurrentStock = current.CurrentStock;
         model.StockStatus = current.StockStatus;
+        model.IsMinimumStockConfigured = current.IsMinimumStockConfigured;
         await LoadOptionsAsync(model, cancellationToken);
         return View(model);
+    }
+
+    private async Task<ProductDetailsViewModel?> LoadDetailsAsync(int id, CancellationToken cancellationToken)
+    {
+        var product = await _productService.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return null;
+
+        return new ProductDetailsViewModel
+        {
+            Product = ProductViewModel.FromDto(product),
+            StockStatus = StockLevelRules.Classify(product.CurrentStock, product.MinimumStock, product.IsMinimumStockConfigured),
+            MinimumStockInput = product.MinimumStock.ToString(CultureInfo.InvariantCulture)
+        };
+    }
+
+    /// <summary>
+    /// Si el nivel mínimo no se pudo convertir a entero (por ejemplo "2,5" o "abc"), muestra un mensaje claro.
+    /// </summary>
+    private void FixMinimumStockMessage(ProductViewModel model)
+    {
+        var entry = ModelState[nameof(ProductViewModel.MinimumStock)];
+        if (entry is null || entry.Errors.Count == 0 || string.IsNullOrWhiteSpace(entry.AttemptedValue))
+            return;
+
+        var attempted = entry.AttemptedValue.Trim().Replace(',', '.');
+        if (int.TryParse(attempted, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
+            return;
+
+        entry.Errors.Clear();
+        var message = decimal.TryParse(attempted, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _)
+            ? UnitOfMeasureRules.WholeNumberMessage(model.UnitOfMeasure)
+            : "El nivel mínimo debe ser un número. Escribe cero o una cantidad mayor.";
+        ModelState.AddModelError(nameof(ProductViewModel.MinimumStock), message);
     }
 
     /// <summary>

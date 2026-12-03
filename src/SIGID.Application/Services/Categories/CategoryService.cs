@@ -113,4 +113,14 @@ public class CategoryService : ICategoryService
         category.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
         category.IsActive = dto.IsActive;
     }
+
+    public async Task<IReadOnlyList<CategoryDto>> SearchAsync(string? searchTerm, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+            return await GetAllAsync(cancellationToken);
+
+        var categories = await _categoryRepository.SearchAsync(searchTerm.Trim(), cancellationToken);
+        var counts = await _categoryRepository.GetProductCountsAsync(cancellationToken);
+        return categories.Select(c => MapToDto(c, counts.GetValueOrDefault(c.Id))).ToList();
+    }
 }

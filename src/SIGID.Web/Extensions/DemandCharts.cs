@@ -1,3 +1,4 @@
+using SIGID.Application.DTOs.Dashboard;
 using SIGID.Application.DTOs.Demand;
 using SIGID.Web.ViewModels;
 
@@ -101,5 +102,70 @@ public static class DemandCharts
                 new DemandChartSeries { Name = "Referencia (último valor)", Kind = DemandChartSeriesKind.Reference, Values = periods.Select(p => (double?)p.BaselineQuantity).ToArray() }
             }
         };
+    }
+
+    /// <summary>
+    /// Gráfico del dashboard (HU-27): ventas diarias registradas y, si hay predicción válida, la demanda estimada.
+    /// Los días se ubican en un eje continuo; los que no tienen dato quedan vacíos (no se inventan valores).
+    /// </summary>
+    public static DemandChartViewModel? ForDashboard(DashboardForecastChartDto chart)
+    {
+        var history = chart.HistoricalPoints;
+        var forecast = chart.ForecastPoints;
+        if (history.Count == 0 && forecast.Count == 0)
+            return null;
+
+        var firstDate = history.Count > 0 ? history[0].Period : forecast[0].Period;
+        var lastDate = forecast.Count > 0 ? forecast[^1].Period : history[^1].Period;
+        var total = (lastDate - firstDate).Days + 1;
+
+        var labels = new List<string>();
+        var historyValues = new double?[total];
+        var forecastValues = new double?[total];
+        var lower = new double?[total];
+        var upper = new double?[total];
+        var hasBand = forecast.Count > 0 && forecast.All(p => p.LowerBound.HasValue && p.UpperBound.HasValue);
+
+        for (var i = 0; i < total; i++)
+            labels.Add(DemandFormat.ShortDate(firstDate.AddDays(i)));
+
+        foreach (var point in history)
+            historyValues[(point.Period - firstDate).Days] = point.Quantity;
+
+        foreach (var point in forecast)
+        {
+            var index = (point.Period - firstDate).Days;
+            forecastValues[index] = point.Quantity;
+            if (hasBand)
+            {
+                lower[index] = point.LowerBound;
+                upper[index] = point.UpperBound;
+            }
+        }
+
+        var unit = chart.UnitOfMeasure;
+        var model = new DemandChartViewModel
+        {
+            Description = forecast.Count > 0
+                ? $"Ventas registradas y demanda estimada de {chart.ProductName} en {unit}, del {DemandFormat.Date(firstDate)} al {DemandFormat.Date(lastDate)}."
+                : $"Ventas registradas de {chart.ProductName} en {unit}, del {DemandFormat.Date(firstDate)} al {DemandFormat.Date(lastDate)}. No hay predicción disponible.",
+            Labels = labels,
+            Series = { new DemandChartSeries { Name = $"Ventas registradas ({unit})", Kind = DemandChartSeriesKind.History, Values = historyValues } },
+            FormatValue = (kind, value) => kind == DemandChartSeriesKind.Forecast
+                ? QuantityFormat.EstimateNumber(value, unit) + " (estimado)"
+                : DemandFormat.Quantity(value)
+        };
+
+        if (forecast.Count > 0)
+        {
+            model.Series.Add(new DemandChartSeries { Name = $"Demanda estimada ({unit})", Kind = DemandChartSeriesKind.Forecast, Values = forecastValues });
+            model.LowerBound = hasBand ? lower : null;
+            model.UpperBound = hasBand ? upper : null;
+            model.BandName = "Rango estimado (no garantizado)";
+            model.DividerIndex = history.Count > 0 ? (forecast[0].Period - firstDate).Days : null;
+            model.DividerLabel = "Inicio del pronóstico";
+        }
+
+        return model;
     }
 }

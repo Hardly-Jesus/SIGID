@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SIGID.Application.DTOs.Reports;
 using SIGID.Application.Interfaces.Repositories;
 using SIGID.Domain.Entities;
 using SIGID.Domain.Enums;
@@ -159,5 +160,68 @@ public class InventoryMovementRepository : IInventoryMovementRepository
             .ThenByDescending(m => m.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<MovementCountsDto> CountByTypeAsync(int? productId, DateTime fromDate, DateTime toDateExclusive, CancellationToken cancellationToken = default)
+    {
+        var query = _context.InventoryMovements.AsNoTracking()
+            .Where(m => m.Date >= fromDate && m.Date < toDateExclusive);
+
+        if (productId.HasValue)
+            query = query.Where(m => m.ProductId == productId.Value);
+
+        var counts = await query
+            .GroupBy(m => new { m.MovementType, FromSale = m.SaleId != null })
+            .Select(g => new { g.Key.MovementType, g.Key.FromSale, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        return new MovementCountsDto
+        {
+            Entries = counts.Where(c => c.MovementType == MovementType.Entry).Sum(c => c.Count),
+            Exits = counts.Where(c => c.MovementType == MovementType.Exit).Sum(c => c.Count),
+            ExitsFromSales = counts.Where(c => c.MovementType == MovementType.Exit && c.FromSale).Sum(c => c.Count)
+        };
+    }
+
+    public async Task<IReadOnlyList<ProductMovementTotalsDto>> GetTotalsByProductAsync(int? productId, MovementType? movementType, DateTime fromDate, DateTime toDateExclusive, CancellationToken cancellationToken = default)
+    {
+        var query = _context.InventoryMovements.AsNoTracking()
+            .Where(m => m.Date >= fromDate && m.Date < toDateExclusive);
+
+        if (productId.HasValue)
+            query = query.Where(m => m.ProductId == productId.Value);
+
+        if (movementType.HasValue)
+            query = query.Where(m => m.MovementType == movementType.Value);
+
+        var totals = await query
+            .GroupBy(m => new { m.ProductId, m.MovementType })
+            .Select(g => new { g.Key.ProductId, g.Key.MovementType, Count = g.Count(), Quantity = g.Sum(m => m.Quantity) })
+            .ToListAsync(cancellationToken);
+
+        var ids = totals.Select(t => t.ProductId).Distinct().ToList();
+        var products = await _context.Products
+            .AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.SKU, p.Name, p.UnitOfMeasure, p.IsActive })
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        return totals
+            .Where(t => products.ContainsKey(t.ProductId))
+            .GroupBy(t => t.ProductId)
+            .Select(g =>
+            {
+                var p = products[g.Key];
+                var entries = g.Where(t => t.MovementType == MovementType.Entry).ToList();
+                var exits = g.Where(t => t.MovementType == MovementType.Exit).ToList();
+                return new ProductMovementTotalsDto
+                {
+                    ProductId = g.Key, SKU = p.SKU, ProductName = p.Name, UnitOfMeasure = p.UnitOfMeasure, IsActive = p.IsActive,
+                    EntryCount = entries.Sum(t => t.Count), EntryQuantity = entries.Sum(t => t.Quantity),
+                    ExitCount = exits.Sum(t => t.Count), ExitQuantity = exits.Sum(t => t.Quantity)
+                };
+            })
+            .OrderBy(t => t.ProductName).ThenBy(t => t.ProductId)
+            .ToList();
     }
 }

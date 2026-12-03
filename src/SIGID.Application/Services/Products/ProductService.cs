@@ -1,4 +1,5 @@
 using SIGID.Application.DTOs;
+using SIGID.Application.DTOs.Inventory;
 using SIGID.Application.Exceptions;
 using SIGID.Application.Interfaces.Repositories;
 using SIGID.Application.Interfaces.Services;
@@ -11,6 +12,11 @@ namespace SIGID.Application.Services.Products;
 /// </summary>
 public class ProductService : IProductService
 {
+    /// <summary>
+    /// Valor máximo admitido para el nivel mínimo (el mismo límite del formulario de productos).
+    /// </summary>
+    public const int MaxMinimumStock = 1_000_000;
+
     private readonly IProductRepository _productRepository;
     private readonly ICategoryRepository _categoryRepository;
     private readonly ISupplierRepository _supplierRepository;
@@ -53,6 +59,9 @@ public class ProductService : IProductService
         // Un producto nuevo empieza sin existencias; solo las entradas de inventario las aumentan.
         product.CurrentStock = 0;
 
+        // El formulario exige el nivel mínimo, así que queda configurado expresamente.
+        product.IsMinimumStockConfigured = true;
+
         await _productRepository.AddAsync(product, cancellationToken);
         return product.Id;
     }
@@ -66,8 +75,88 @@ public class ProductService : IProductService
 
         // CurrentStock no se toca aquí: solo cambia con movimientos de inventario.
         MapToEntity(dto, product);
+        product.IsMinimumStockConfigured = true;
         await _productRepository.UpdateAsync(product, cancellationToken);
     }
+
+    public async Task<IReadOnlyList<ProductDto>> SearchAsync(string? searchTerm, CancellationToken cancellationToken = default)
+    {
+        var products = await _productRepository.SearchAsync(searchTerm?.Trim(), cancellationToken);
+        return products.Select(MapToDto).ToList();
+    }
+
+    public Task<ProductStockLevelDto?> GetStockLevelAsync(int productId, CancellationToken cancellationToken = default)
+        => _productRepository.GetStockLevelAsync(productId, cancellationToken);
+
+    public Task<IReadOnlyList<ProductStockLevelDto>> GetStockLevelsAsync(bool includeInactive = false, CancellationToken cancellationToken = default)
+        => _productRepository.GetStockLevelsAsync(includeInactive, null, cancellationToken);
+
+    public async Task<MinimumStockUpdateResultDto> UpdateMinimumStockAsync(int? productId, decimal? minimumStock, CancellationToken cancellationToken = default)
+    {
+        if (productId is null or <= 0)
+            return MinimumFailure("Selecciona un producto para configurar su nivel mínimo.", null);
+
+        var current = await _productRepository.GetStockLevelAsync(productId.Value, cancellationToken);
+        if (current is null)
+            return MinimumFailure("El producto seleccionado no existe. Vuelve al listado de productos y elige otro.", null);
+
+        var error = ValidateMinimumStock(minimumStock, current);
+        if (error is not null)
+            return MinimumFailure(error, current);
+
+        // Solo se guarda el mínimo: no se usan servicios de entradas, salidas ni ventas.
+        try
+        {
+            if (!await _productRepository.UpdateMinimumStockAsync(current.ProductId, (int)minimumStock!.Value, cancellationToken))
+                return MinimumFailure("El producto seleccionado no existe. Vuelve al listado de productos y elige otro.", null);
+        }
+        catch (BusinessException)
+        {
+            // La base de datos no aplicó el cambio: el valor anterior sigue vigente.
+            return MinimumFailure("No pudimos guardar el cambio. Comprueba los datos e inténtalo de nuevo.", current);
+        }
+
+        var saved = await _productRepository.GetStockLevelAsync(current.ProductId, cancellationToken);
+        return new MinimumStockUpdateResultDto
+        {
+            IsSuccessful = true,
+            Message = "El nivel mínimo se guardó correctamente.",
+            StockLevel = saved,
+            PreviousMinimumStock = current.MinimumStock
+        };
+    }
+
+    /// <summary>
+    /// Reglas del nivel mínimo (HU-22). Devuelve el mensaje de error o null si el valor es válido.
+    /// </summary>
+    internal static string? ValidateMinimumStock(decimal? minimumStock, ProductStockLevelDto product)
+    {
+        if (minimumStock is null)
+            return "Indica el nivel mínimo. Escribe cero si no quieres recibir alertas de existencias bajas.";
+
+        if (minimumStock < 0)
+            return "El nivel mínimo no puede ser negativo. Escribe cero o una cantidad mayor.";
+
+        if (minimumStock != decimal.Truncate(minimumStock.Value))
+            return UnitOfMeasureRules.WholeNumberMessage(product.UnitOfMeasure);
+
+        if (minimumStock > MaxMinimumStock)
+            return $"El nivel mínimo no puede superar 1.000.000 {product.UnitOfMeasure}.";
+
+        // La base de datos exige que el stock máximo sea mayor o igual al mínimo.
+        if (minimumStock > product.MaximumStock)
+            return $"El nivel mínimo no puede superar el stock máximo de este producto ({product.MaximumStock} {product.UnitOfMeasure}). Ajusta primero el stock máximo desde Editar.";
+
+        return null;
+    }
+
+    private static MinimumStockUpdateResultDto MinimumFailure(string message, ProductStockLevelDto? current) => new()
+    {
+        IsSuccessful = false,
+        Message = message,
+        StockLevel = current,
+        PreviousMinimumStock = current?.MinimumStock
+    };
 
     // ------------------------------------------------------------------
     // Validaciones de negocio
@@ -100,7 +189,10 @@ public class ProductService : IProductService
             throw new BusinessException("La unidad de medida no puede superar los 20 caracteres.", nameof(ProductDto.UnitOfMeasure));
 
         if (dto.MinimumStock < 0)
-            throw new BusinessException("El stock mínimo no puede ser negativo.", nameof(ProductDto.MinimumStock));
+            throw new BusinessException("El nivel mínimo no puede ser negativo. Escribe cero o una cantidad mayor.", nameof(ProductDto.MinimumStock));
+
+        if (dto.MinimumStock > MaxMinimumStock)
+            throw new BusinessException("El nivel mínimo no puede superar 1.000.000.", nameof(ProductDto.MinimumStock));
 
         if (dto.MaximumStock < 0)
             throw new BusinessException("El stock máximo no puede ser negativo.", nameof(ProductDto.MaximumStock));
@@ -149,6 +241,7 @@ public class ProductService : IProductService
         SupplierName = product.Supplier?.Name,
         UnitOfMeasure = product.UnitOfMeasure,
         MinimumStock = product.MinimumStock,
+        IsMinimumStockConfigured = product.IsMinimumStockConfigured,
         MaximumStock = product.MaximumStock,
         CurrentStock = product.CurrentStock,
         StockStatus = product.GetStockStatus(),

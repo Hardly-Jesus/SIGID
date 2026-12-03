@@ -45,9 +45,14 @@ public class ProductViewModel : IValidatableObject
     [StringLength(20, ErrorMessage = "La unidad de medida no puede superar los {1} caracteres.")]
     public string UnitOfMeasure { get; set; } = string.Empty;
 
-    [Display(Name = "Stock mínimo")]
-    [Range(0, 1_000_000, ErrorMessage = "El stock mínimo debe estar entre 0 y 1.000.000.")]
+    [Display(Name = "Nivel mínimo")]
+    [Range(0, 1_000_000, ErrorMessage = "El nivel mínimo debe estar entre 0 y 1.000.000. Escribe cero o una cantidad mayor.")]
     public int MinimumStock { get; set; }
+
+    /// <summary>
+    /// false si el nivel mínimo todavía no se configuró expresamente (HU-22).
+    /// </summary>
+    public bool IsMinimumStockConfigured { get; set; } = true;
 
     [Display(Name = "Stock máximo")]
     [Range(0, 1_000_000, ErrorMessage = "El stock máximo debe estar entre 0 y 1.000.000.")]
@@ -120,6 +125,7 @@ public class ProductViewModel : IValidatableObject
         SupplierName = dto.SupplierName,
         UnitOfMeasure = dto.UnitOfMeasure,
         MinimumStock = dto.MinimumStock,
+        IsMinimumStockConfigured = dto.IsMinimumStockConfigured,
         MaximumStock = dto.MaximumStock,
         CurrentStock = dto.CurrentStock,
         StockStatus = dto.StockStatus,

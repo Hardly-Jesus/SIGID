@@ -1,0 +1,174 @@
+@using SIGID.Application.DTOs.Inventory
+@model InventoryAlertsViewModel
+@{
+    ViewData["Title"] = "Alertas de inventario";
+    ViewData["Subtitle"] = "Productos agotados, con existencias bajas o próximos al mínimo, calculados con el inventario actual";
+    var r = Model.Result;
+    var s = r.Summary;
+}
+
+@section PageActions {
+    <a class="btn btn-secondary" asp-controller="Replenishment" asp-action="Index"><svg class="icon"><use href="#i-restock" /></svg> Recomendaciones</a>
+}
+
+@if (r.IsSuccessful)
+{
+    <div class="stats stats-flush">
+        <div class="stat" data-accent="alerts">
+            <span class="stat-label">Productos con alertas</span>
+            <span class="stat-value">@QuantityFormat.Count(s.TotalAlerts)</span>
+            <span class="stat-note">Productos activos, cada uno una vez</span>
+        </div>
+        <div class="stat stat-danger">
+            <span class="stat-label">Agotados</span>
+            <span class="stat-value">@QuantityFormat.Count(s.OutOfStockCount)</span>
+            <span class="stat-note">Existencias en cero · mayor urgencia</span>
+        </div>
+        <div class="stat stat-warning">
+            <span class="stat-label">Existencias bajas</span>
+            <span class="stat-value">@QuantityFormat.Count(s.LowStockCount)</span>
+            <span class="stat-note">Mayores que cero y hasta el mínimo</span>
+        </div>
+        <div class="stat stat-near">
+            <span class="stat-label">Próximos al mínimo</span>
+            <span class="stat-value">@QuantityFormat.Count(s.NearMinimumCount)</span>
+            <span class="stat-note">Hasta 3 unidades por encima del mínimo</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Mínimo pendiente</span>
+            <span class="stat-value">@QuantityFormat.Count(s.PendingConfigurationCount)</span>
+            <span class="stat-note">Con existencias y sin nivel mínimo configurado</span>
+        </div>
+    </div>
+}
+
+<section class="panel">
+    <form method="get" asp-action="Index" class="filters filters-alerts" role="search">
+        <div class="field">
+            <label class="field-label" for="q">Producto</label>
+            <input class="input" type="search" id="q" name="q" value="@Model.SearchTerm" placeholder="Buscar por nombre o SKU…" maxlength="100" autocomplete="off" />
+        </div>
+        <div class="field">
+            <label class="field-label" for="type">Tipo de alerta</label>
+            <select class="select" id="type" name="type">
+                <option value="">Todas las alertas</option>
+                <option value="OutOfStock" selected="@(Model.Type == InventoryAlertType.OutOfStock)">Solo agotados</option>
+                <option value="LowStock" selected="@(Model.Type == InventoryAlertType.LowStock)">Solo existencias bajas</option>
+                <option value="NearMinimum" selected="@(Model.Type == InventoryAlertType.NearMinimum)">Solo próximos al mínimo</option>
+            </select>
+        </div>
+        <label class="switch filters-switch">
+            <input type="checkbox" name="includeInactive" value="true" checked="@Model.IncludeInactive" />
+            <span class="switch-track"></span>
+            <span class="switch-text"><strong>Incluir inactivos</strong><small>Se muestran aparte</small></span>
+        </label>
+        <div class="filters-actions">
+            <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-filter" /></svg> Filtrar</button>
+            @if (Model.HasFilters)
+            {
+                <a class="btn btn-quiet" asp-action="Index">Limpiar</a>
+            }
+        </div>
+    </form>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <div class="notice notice-error demand-inline-notice" role="alert">
+            <svg class="icon"><use href="#i-alert" /></svg><span>@Model.ErrorMessage</span>
+        </div>
+    }
+
+    @if (!r.IsSuccessful)
+    {
+        @* Error de consulta: no se muestran indicadores en cero que puedan confundirse con "sin alertas". *@
+    }
+    else if (r.Alerts.Count == 0)
+    {
+        <div class="empty" style="border-top: 1px solid var(--border);">
+            <span class="empty-icon"><svg class="icon"><use href="#i-bell" /></svg></span>
+            @if (Model.HasFilters)
+            {
+                <h3>No encontramos alertas con los filtros seleccionados</h3>
+                <p>Prueba con otro producto o con otro tipo de alerta.</p>
+                <a class="btn btn-secondary" asp-action="Index">Ver todas las alertas</a>
+            }
+            else
+            {
+                <h3>No hay productos agotados, con existencias bajas ni próximos al mínimo en este momento.</h3>
+                <p>Las alertas se calculan con las existencias y los niveles mínimos actuales. Aparecerán aquí cuando un producto llegue a su mínimo.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="result-bar">
+            <span><strong>@QuantityFormat.Count(r.Alerts.Count)</strong> @(r.Alerts.Count == 1 ? "alerta" : "alertas")@(Model.HasFilters ? " con los filtros aplicados" : "") · primero los agotados, luego existencias bajas y próximos al mínimo</span>
+            @if (Model.IncludeInactive && s.InactiveAlertCount > 0)
+            {
+                <span class="muted">@QuantityFormat.Count(s.InactiveAlertCount) @(s.InactiveAlertCount == 1 ? "alerta es de un producto inactivo y no cuenta" : "alertas son de productos inactivos y no cuentan") en los indicadores</span>
+            }
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Tipo de alerta</th>
+                        <th class="text-end">Existencias</th>
+                        <th class="text-end">Nivel mínimo</th>
+                        <th class="col-optional">Unidad</th>
+                        <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in r.Alerts)
+                    {
+                        <tr class="@(a.IsActive ? "" : "row-inactive")">
+                            <td>
+                                <span class="cell-main">@a.ProductName</span>
+                                <span class="cell-sub sku">@a.SKU@(a.IsActive ? "" : " · Inactivo")</span>
+                            </td>
+                            <td><partial name="_AlertTypeChip" model="(InventoryAlertType?)a.AlertType" /></td>
+                            <td class="text-end num"><strong class="@(a.AlertType == InventoryAlertType.OutOfStock ? "qty-out" : "")">@QuantityFormat.Count(a.CurrentStock)</strong></td>
+                            <td class="text-end num secondary">@(a.IsMinimumStockConfigured ? QuantityFormat.Count(a.MinimumStock) : "Pendiente")</td>
+                            <td class="secondary col-optional">@a.UnitOfMeasure</td>
+                            <td>
+                                <div class="actions">
+                                    <a class="icon-button" asp-controller="Products" asp-action="Details" asp-route-id="@a.ProductId" title="Ver detalle del producto" aria-label="Ver detalle de @a.ProductName"><svg class="icon"><use href="#i-eye" /></svg></a>
+                                    @if (a.IsActive)
+                                    {
+                                        <a class="icon-button" asp-controller="Replenishment" asp-action="Index" asp-route-productId="@a.ProductId" title="Ver recomendación de reposición" aria-label="Ver recomendación de @a.ProductName"><svg class="icon"><use href="#i-restock" /></svg></a>
+                                        <a class="icon-button" asp-controller="Inventory" asp-action="CreateEntry" asp-route-productId="@a.ProductId" title="Registrar entrada" aria-label="Registrar entrada de @a.ProductName"><svg class="icon"><use href="#i-entry" /></svg></a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@if (r.IsSuccessful && r.PendingConfiguration.Count > 0)
+{
+    <section class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Nivel mínimo pendiente de configurar</h2>
+            <span class="panel-note">@QuantityFormat.Products(r.PendingConfiguration.Count)</span>
+        </div>
+        <div class="panel-body"><p class="secondary">Estos productos tienen existencias, pero sin un nivel mínimo no se puede saber si son bajas. No generan alertas hasta que lo configures.</p></div>
+        <ul class="list">
+            @foreach (var p in r.PendingConfiguration)
+            {
+                <li>
+                    <div class="list-main">
+                        <span class="cell-main">@p.ProductName</span>
+                        <span class="cell-sub">@p.SKU · Existencias: @QuantityFormat.Quantity(p.CurrentStock, p.UnitOfMeasure)</span>
+                    </div>
+                    <a class="btn btn-secondary" asp-controller="Products" asp-action="Details" asp-route-id="@p.ProductId">Configurar</a>
+                </li>
+            }
+        </ul>
+    </section>
+}
